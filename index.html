@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0F1E36" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <title>MessMate – Personal Mess Expense Manager</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -89,6 +92,9 @@
       </div>
 
       <div class="flex items-center gap-2">
+        <button id="btnHelpTop" class="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition" title="Guide & Safety">
+          <i data-lucide="help-circle" class="w-4 h-4"></i>
+        </button>
         <button id="btnCalcTop" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center gap-1.5 transition" title="Calculator">
           <i data-lucide="calculator" class="w-4 h-4"></i>
           <span class="hidden sm:inline" data-i18n="calculator">Calculator</span>
@@ -149,6 +155,13 @@
         <i data-lucide="lock" class="w-4 h-4 shrink-0"></i>
         <span data-i18n="monthClosedBanner">This month is closed. Reopen it in Reports to make edits.</span>
       </div>
+      <div id="backupReminderBanner" class="hidden rounded-xl border border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-2.5 text-xs font-medium text-emerald-900 dark:text-emerald-200 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <i data-lucide="shield-alert" class="w-4 h-4 shrink-0 text-emerald-600"></i>
+          <span data-i18n="backupReminderText">Backup reminder: Save a JSON backup to protect your local data.</span>
+        </div>
+        <button id="btnBannerBackup" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold shrink-0">Backup Now</button>
+      </div>
 
       <!-- KPI Hero Grid -->
       <div class="rounded-2xl p-5 text-white shadow-lg" style="background: linear-gradient(135deg, #0F1E36 0%, #1E3A5F 100%);">
@@ -186,12 +199,17 @@
         </div>
 
         <div class="card p-4 shadow-sm">
-          <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center justify-between mb-3 gap-2">
             <h2 class="font-bold text-sm sm:text-base" data-i18n="settlementPlan">Settlement Plan</h2>
-            <button id="btnQuickPayment" class="text-xs font-bold text-emerald-600 hover:underline flex items-center gap-1">
-              <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
-              <span data-i18n="recordPayment">Record Payment</span>
-            </button>
+            <div class="flex items-center gap-2">
+              <button id="btnCopySummaryDash" class="text-xs font-bold text-slate-500 hover:text-emerald-600 flex items-center gap-1" title="Copy WhatsApp Summary">
+                <i data-lucide="share-2" class="w-3.5 h-3.5"></i><span>Copy</span>
+              </button>
+              <button id="btnQuickPayment" class="text-xs font-bold text-emerald-600 hover:underline flex items-center gap-1">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                <span data-i18n="recordPayment">Record Payment</span>
+              </button>
+            </div>
           </div>
           <div id="dashSettlementList" class="space-y-2"></div>
         </div>
@@ -284,6 +302,9 @@
           </button>
           <button id="btnExportExcel" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5">
             <i data-lucide="file-spreadsheet" class="w-4 h-4"></i><span data-i18n="exportExcel">Export Excel (.xlsx)</span>
+          </button>
+          <button id="btnCopySummaryRep" class="px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="copy" class="w-4 h-4"></i><span>Copy Text</span>
           </button>
           <button id="btnExportJsonRep" class="px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5">
             <i data-lucide="download" class="w-4 h-4"></i><span>JSON</span>
@@ -440,6 +461,29 @@
 
         <div class="grid grid-cols-2 gap-3">
           <div>
+            <label class="text-xs font-semibold text-slate-400">Category</label>
+            <select id="expFormCategory" class="input-field mt-1 text-sm">
+              <option value="Grocery">Grocery / Market</option>
+              <option value="Utilities">Utilities (Gas/Power/Net)</option>
+              <option value="Service">Maid / Service</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-400">Split Rule</label>
+            <select id="expSplitMode" class="input-field mt-1 text-sm">
+              <option value="active">All Active on Date</option>
+              <option value="custom">Custom Members</option>
+            </select>
+          </div>
+        </div>
+        <div id="expCustomSplitBox" class="hidden p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
+          <p class="text-[11px] font-bold text-slate-400 mb-1.5">Select members sharing this expense:</p>
+          <div id="expCustomSplitChecks" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
             <label class="text-xs font-semibold text-slate-400">Description</label>
             <input id="expFormDesc" type="text" placeholder="e.g., Fish & Vegetables" class="input-field mt-1 text-sm" />
           </div>
@@ -575,13 +619,45 @@
     </div>
   </div>
 
-  <!-- Toast -->
-  <div id="toastEl" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg"></div>
+  <!-- MODAL: HELP & DATA SAFETY GUIDE -->
+  <div id="helpModal" class="fixed inset-0 z-50 hidden bg-black/60 items-center justify-center p-4 overflow-y-auto">
+    <div class="card w-full max-w-lg p-5 shadow-2xl my-auto max-h-[90vh] overflow-y-auto space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold flex items-center gap-2"><i data-lucide="shield-check" class="w-5 h-5 text-emerald-600"></i> Data Safety & Usage Guide</h3>
+        <button id="btnCloseHelpModal" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="text-xs sm:text-sm space-y-2.5 leading-relaxed">
+        <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+          <p class="font-bold text-emerald-600 mb-1">1. ডেটা কোথায় সেভ হয়? (Where Data Lives)</p>
+          <p>আপনার সব হিসাব ফোনের ব্রাউজারের <strong>localStorage</strong>-এ সেভ থাকে। কোনো সার্ভার বা ইন্টারনেট ডেটাবেস ব্যবহার হয় না।</p>
+        </div>
+        <div class="p-3 rounded-xl border border-amber-300 bg-amber-50/60 dark:bg-amber-950/30">
+          <p class="font-bold text-amber-600 mb-1">2. সতর্কতা (Avoid Data Loss)</p>
+          <p>ব্রাউজারের <strong>Cookies and site data</strong> ক্লিয়ার করলে বা ব্রাউজার আনইনস্টল করলে ডেটা মুছে যাবে। ইনকগনিটো (Private) মোডে ব্যবহার করবেন না।</p>
+        </div>
+        <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+          <p class="font-bold mb-1">3. নিরাপদ ব্যাকআপ (JSON Backup)</p>
+          <p>প্রতি সপ্তাহে বা মাস শেষে <strong>Settings → Export Full Backup (JSON)</strong> দিয়ে ফাইলটি ফোনের Downloads ফোল্ডারে সেভ রাখুন। প্রয়োজনে যেকোনো সময় <strong>Restore</strong> করতে পারবেন।</p>
+        </div>
+        <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+          <p class="font-bold mb-1">4. মেসমেটদের সাথে শেয়ার (Sharing)</p>
+          <p>আপনার পার্টনার একই লিংকে ঢুকলে আপনার ডেটা দেখবেন না। হিসাব দেখাতে Dashboard বা Reports থেকে <strong>Copy / Print PDF / Export Excel</strong> ব্যবহার করে WhatsApp-এ পাঠান।</p>
+        </div>
+      </div>
+      <button id="btnOkHelpModal" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">Got It</button>
+    </div>
+  </div>
+
+  <!-- Toast with optional Undo -->
+  <div id="toastEl" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg flex items-center gap-3">
+    <span id="toastText"></span>
+    <button id="toastUndoBtn" class="hidden text-emerald-400 font-extrabold underline">UNDO</button>
+  </div>
 
   <script>
     // ==================== STATE & PERSISTENCE ====================
     const STORAGE_KEY = 'messmate_web_v1';
-    const CURRENCY_SYMBOLS = { BDT: '৳', USD: '$', INR: '₹', AED: 'د.إ', EUR: '€', GBP: '£' };
+    const CURRENCY_SYMBOLS = { BDT: '৳', USD: '$', INR: '₹', AED: 'AED ', EUR: '€', GBP: '£' };
 
     const I18N = {
       en: {
@@ -714,7 +790,9 @@
         paid.set(e.payerMemberId, (paid.get(e.payerMemberId) || 0) + e.totalAmountPoisha);
         involved.add(e.payerMemberId);
 
-        let act = ordered.filter(m => isActiveOnDate(m, e.expenseDate));
+        let act = (Array.isArray(e.splitMemberIds) && e.splitMemberIds.length > 0)
+          ? ordered.filter(m => e.splitMemberIds.includes(m.id))
+          : ordered.filter(m => isActiveOnDate(m, e.expenseDate));
         if (act.length === 0) {
           const p = ordered.find(m => m.id === e.payerMemberId);
           if (p) act = [p];
@@ -773,11 +851,20 @@
     }
 
     // ==================== UI HELPERS ====================
-    function showToast(msg) {
+    let toastTimer = null;
+    function showToast(msg, onUndo = null) {
       const el = document.getElementById('toastEl');
-      el.textContent = msg;
+      document.getElementById('toastText').textContent = msg;
+      const undoBtn = document.getElementById('toastUndoBtn');
+      if (onUndo) {
+        undoBtn.classList.remove('hidden');
+        undoBtn.onclick = () => { el.classList.add('hidden'); onUndo(); };
+      } else {
+        undoBtn.classList.add('hidden');
+      }
       el.classList.remove('hidden');
-      setTimeout(() => el.classList.add('hidden'), 2600);
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), onUndo ? 5000 : 2600);
     }
 
     function openConfirm(title, msg, onOk) {
@@ -826,6 +913,8 @@
       renderCalendar(summary);
       renderReports(summary);
       renderSettings();
+      const needsBackup = state.expenses.length >= 5 && (!state.settings.lastBackupAt || (Date.now() - new Date(state.settings.lastBackupAt).getTime()) > 7 * 86400000);
+      document.getElementById('backupReminderBanner').classList.toggle('hidden', !needsBackup);
       lucide.createIcons();
     }
 
@@ -966,8 +1055,11 @@
               <p class="font-bold text-sm truncate">${e.description || e.shopName || 'Market Expense'}</p>
               <p class="text-xs text-slate-400 mt-0.5">${e.expenseDate} • ${memMap.get(e.payerMemberId) || 'Unknown'} ${e.items?.length ? `• ${e.items.length} items` : ''} ${e.receiptUri ? '• 📎 Receipt' : ''}</p>
             </div>
-            <div class="flex items-center gap-2">
-              <span class="font-extrabold text-sm">${formatMoney(e.totalAmountPoisha)}</span>
+            <div class="flex items-center gap-1.5">
+              <span class="font-extrabold text-sm mr-1">${formatMoney(e.totalAmountPoisha)}</span>
+              <button class="p-1.5 text-slate-400 hover:text-emerald-600 rounded-lg" data-dup-exp="${e.id}" title="Duplicate">
+                <i data-lucide="copy" class="w-4 h-4"></i>
+              </button>
               <button class="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg" data-del-exp="${e.id}" title="Delete">
                 <i data-lucide="trash-2" class="w-4 h-4"></i>
               </button>
@@ -976,11 +1068,25 @@
         `).join('');
 
       container.querySelectorAll('[data-edit-exp]').forEach(el => el.addEventListener('click', () => openExpenseModal(el.dataset.editExp)));
+      container.querySelectorAll('[data-dup-exp]').forEach(el => el.addEventListener('click', () => {
+        const orig = state.expenses.find(x => x.id === el.dataset.dupExp);
+        if (!orig) return;
+        openExpenseModal(null, new Date().toISOString().slice(0, 10));
+        document.getElementById('expFormMember').value = orig.payerMemberId;
+        document.getElementById('expFormAmount').value = (orig.totalAmountPoisha / 100).toFixed(2);
+        document.getElementById('expFormDesc').value = orig.description || '';
+        document.getElementById('expFormShop').value = orig.shopName || '';
+        document.getElementById('expFormCategory').value = orig.category || 'Grocery';
+      }));
       container.querySelectorAll('[data-del-exp]').forEach(el => el.addEventListener('click', () => {
         if (isMonthClosed(selectedMonthKey)) return showToast('Month is closed.');
+        const deleted = state.expenses.find(x => x.id === el.dataset.delExp);
         openConfirm('Delete Expense?', 'Balances will recalculate automatically.', () => {
           state.expenses = state.expenses.filter(x => x.id !== el.dataset.delExp);
-          saveState(); renderAll(); showToast('Expense deleted');
+          saveState(); renderAll();
+          showToast('Expense deleted', () => {
+            if (deleted) { state.expenses.push(deleted); saveState(); renderAll(); }
+          });
         });
       }));
     }
@@ -1116,6 +1222,14 @@
       const prevImg = document.getElementById('expReceiptPreview');
       if (draftReceiptUri) { prevImg.src = draftReceiptUri; prevImg.classList.remove('hidden'); } else { prevImg.classList.add('hidden'); }
 
+      document.getElementById('expFormCategory').value = existing?.category || 'Grocery';
+      const hasCustom = Array.isArray(existing?.splitMemberIds) && existing.splitMemberIds.length > 0;
+      document.getElementById('expSplitMode').value = hasCustom ? 'custom' : 'active';
+      document.getElementById('expCustomSplitBox').classList.toggle('hidden', !hasCustom);
+      document.getElementById('expCustomSplitChecks').innerHTML = state.members.map(m => {
+        const checked = !hasCustom || existing.splitMemberIds.includes(m.id);
+        return `<label class="flex items-center gap-1 text-xs px-2 py-1 rounded-lg border"><input type="checkbox" class="custom-split-cb" value="${m.id}" ${checked ? 'checked' : ''} /> ${m.nickname || m.fullName}</label>`;
+      }).join('');
       setEntryMode(existing?.items?.length ? 'detailed' : 'quick');
       document.getElementById('itemRowsContainer').innerHTML = '';
       if (existing?.items?.length) {
@@ -1304,6 +1418,10 @@
           shopName: document.getElementById('expFormShop').value.trim(),
           receiptUri: draftReceiptUri,
           notes: document.getElementById('expFormNotes').value.trim(),
+          category: document.getElementById('expFormCategory').value,
+          splitMemberIds: document.getElementById('expSplitMode').value === 'custom'
+            ? Array.from(document.querySelectorAll('.custom-split-cb:checked')).map(c => c.value)
+            : null,
           enteredBy: state.settings.ownerName, items
         };
         if (editingExpenseId) {
@@ -1316,12 +1434,17 @@
         saveState();
         document.getElementById('expenseModal').classList.add('hidden');
         renderAll();
-        showToast('Expense saved');
+        showToast(editingExpenseId ? 'Expense updated' : 'Expense saved');
       };
 
       const dup = state.expenses.some(e => e.id !== editingExpenseId && e.expenseDate === date && e.payerMemberId === payerId && e.totalAmountPoisha === totalPoisha);
-      if (dup) openConfirm('Possible Duplicate', 'An expense with the same date, member, and amount exists. Save anyway?', commit);
-      else commit();
+      if (dup) {
+        openConfirm('Possible Duplicate', 'An expense with the same date, member, and amount exists. Save anyway?', commit);
+      } else if (editingExpenseId) {
+        openConfirm('Confirm Changes?', 'Update this expense and recalculate all member balances?', commit);
+      } else {
+        commit();
+      }
     });
 
     document.getElementById('btnAddMember').addEventListener('click', () => openMemberModal());
@@ -1513,6 +1636,54 @@
         if (document.getElementById('expenseModal').classList.contains('hidden')) openExpenseModal();
       }
     });
+
+    // Help, Split, Copy Summary & Service Worker
+    document.getElementById('btnHelpTop').addEventListener('click', () => {
+      const m = document.getElementById('helpModal'); m.classList.remove('hidden'); m.classList.add('flex');
+    });
+    const closeHelp = () => document.getElementById('helpModal').classList.add('hidden');
+    document.getElementById('btnCloseHelpModal').addEventListener('click', closeHelp);
+    document.getElementById('btnOkHelpModal').addEventListener('click', closeHelp);
+
+    document.getElementById('expSplitMode').addEventListener('change', (e) => {
+      document.getElementById('expCustomSplitBox').classList.toggle('hidden', e.target.value !== 'custom');
+    });
+    document.getElementById('btnBannerBackup').addEventListener('click', downloadJsonBackup);
+
+    function copyWhatsAppSummary() {
+      const sum = calculateMonthlySummary(selectedMonthKey);
+      const lines = [
+        `*MessMate Summary (${formatMonthName(selectedMonthKey)})*`,
+        `Total Expense: ${formatMoney(sum.totalPoisha)}`,
+        `Active Members: ${sum.activeCount}`,
+        '',
+        '*Member Balances:*',
+        ...sum.balances.map(b => `- ${b.nickname}: Paid ${formatMoney(b.paidPoisha)} | Share ${formatMoney(b.sharePoisha)} | Net ${formatMoney(b.netBalancePoisha, true)}`),
+        '',
+        '*Settlement Plan:*',
+        ...(sum.settlements.length ? sum.settlements.map(x => `- ${x.fromName} -> ${x.toName}: ${formatMoney(x.amountPoisha)}`) : ['All settled!'])
+      ];
+      const text = lines.join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('Summary copied for WhatsApp!')).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast('Summary copied!'); } catch {}
+      document.body.removeChild(ta);
+    }
+    document.getElementById('btnCopySummaryDash').addEventListener('click', copyWhatsAppSummary);
+    document.getElementById('btnCopySummaryRep').addEventListener('click', copyWhatsAppSummary);
+
+    try {
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+    } catch {}
 
     // Init
     initCalculator();
