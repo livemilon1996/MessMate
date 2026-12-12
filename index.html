@@ -18,6 +18,8 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
@@ -464,9 +466,14 @@
             <span class="text-[11px] text-slate-400">Last: <span id="lastBackupLabel">Never</span></span>
           </div>
 
-          <button id="btnShareSyncLink" class="w-full py-2.5 rounded-xl bg-sky-600 text-white text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm">
-            <i data-lucide="link" class="w-4 h-4"></i><span>Share 1-Tap Sync Link (WhatsApp)</span>
-          </button>
+          <div class="grid grid-cols-4 gap-2">
+            <button id="btnShareSyncLink" class="col-span-3 py-2.5 px-3 rounded-xl bg-sky-600 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm">
+              <i data-lucide="link" class="w-4 h-4 shrink-0"></i><span class="truncate">1-Tap Sync Link</span>
+            </button>
+            <button id="btnShowQrSync" class="col-span-1 py-2.5 px-2 rounded-xl border border-sky-500 text-sky-600 dark:text-sky-400 text-xs font-bold flex items-center justify-center gap-1" title="QR Code Sync">
+              <i data-lucide="qr-code" class="w-4 h-4"></i><span>QR</span>
+            </button>
+          </div>
 
           <div class="grid grid-cols-2 gap-2">
             <button id="btnBackupJson" class="py-2 px-3 rounded-xl text-white text-xs font-bold flex items-center justify-center gap-1.5" style="background-color: #0F1E36;">
@@ -732,6 +739,46 @@
       </div>
       <div id="calcKeypad" class="grid grid-cols-4 gap-2 mb-3"></div>
       <button id="btnUseCalcAmount" class="w-full py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Use in Add Expense</button>
+    </div>
+  </div>
+
+  <!-- MODAL: QR CODE SYNC (SHOW & SCAN) -->
+  <div id="qrModal" class="fixed inset-0 z-50 hidden bg-black/60 items-center justify-center p-4">
+    <div class="card w-full max-w-xs p-5 shadow-2xl rounded-2xl text-center space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-sm">QR Sync</h3>
+        <button id="btnCloseQrModal" class="p-1 rounded-lg hover:bg-slate-200/50 dark:hover:bg-slate-700/50"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl" style="background: var(--surface-alt);">
+        <button id="btnQrTabShow" class="py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white">Show My QR</button>
+        <button id="btnQrTabScan" class="py-1.5 rounded-lg text-xs font-bold">Scan QR</button>
+      </div>
+
+      <div id="qrShowPane" class="space-y-3">
+        <p id="qrScopeLabel" class="text-xs text-slate-400">Point your friend's MessMate scanner or camera at this QR.</p>
+        <div class="flex justify-center">
+          <canvas id="qrCanvas" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white p-2 max-w-full h-auto"></canvas>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button id="btnDownloadQr" class="py-2 px-3 rounded-xl border text-xs font-bold">Save PNG</button>
+          <button id="btnShareQr" class="py-2 px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-1">
+            <i data-lucide="share-2" class="w-3.5 h-3.5"></i><span>Share QR</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="qrScanPane" class="hidden space-y-3">
+        <p id="qrScanStatus" class="text-xs text-slate-400">Allow camera to scan a MessMate QR code, or pick a QR image.</p>
+        <div class="relative rounded-xl overflow-hidden bg-black aspect-square flex items-center justify-center">
+          <video id="qrVideo" class="w-full h-full object-cover" playsinline muted></video>
+          <canvas id="qrScanCanvas" class="hidden"></canvas>
+        </div>
+        <label class="block w-full py-2 px-3 rounded-xl border border-emerald-500 text-emerald-600 text-xs font-bold cursor-pointer">
+          Scan QR Image from Gallery
+          <input id="inputScanQrImg" type="file" accept="image/*" class="hidden" />
+        </label>
+      </div>
     </div>
   </div>
 
@@ -2193,6 +2240,193 @@
     document.getElementById('btnBackupJson').addEventListener('click', downloadJsonBackup);
     document.getElementById('btnShareJsonBackup').addEventListener('click', shareJsonBackup);
     document.getElementById('btnShareSyncLink').addEventListener('click', shareSyncLink);
+
+    let qrStream = null;
+    let qrScanRaf = null;
+
+    function stopQrScanner() {
+      if (qrScanRaf) { cancelAnimationFrame(qrScanRaf); qrScanRaf = null; }
+      if (qrStream) {
+        qrStream.getTracks().forEach(t => t.stop());
+        qrStream = null;
+      }
+      const vid = document.getElementById('qrVideo');
+      if (vid) vid.srcObject = null;
+    }
+
+    function handleScannedQrText(rawText) {
+      const str = String(rawText || '').trim();
+      const idx = str.indexOf('#sync=');
+      if (idx === -1) {
+        showToast('Not a valid MessMate Sync QR');
+        return false;
+      }
+      const token = str.slice(idx + 6).trim();
+      stopQrScanner();
+      closeModal('qrModal');
+      decodeSyncToken(token)
+        .then(jsonStr => processRestoreText(jsonStr))
+        .catch(() => showToast('Invalid or corrupted sync QR'));
+      return true;
+    }
+
+    async function startQrCamera() {
+      stopQrScanner();
+      const statusEl = document.getElementById('qrScanStatus');
+      const vid = document.getElementById('qrVideo');
+      const scanCanvas = document.getElementById('qrScanCanvas');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        statusEl.textContent = 'Camera unavailable — use "Scan QR Image from Gallery" below.';
+        return;
+      }
+      try {
+        qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        vid.srcObject = qrStream;
+        await vid.play();
+        statusEl.textContent = 'Point camera at MessMate QR code...';
+        const ctx = scanCanvas.getContext('2d', { willReadFrequently: true });
+        const tick = () => {
+          if (!qrStream) return;
+          if (vid.readyState === vid.HAVE_ENOUGH_DATA && typeof jsQR === 'function') {
+            scanCanvas.width = vid.videoWidth;
+            scanCanvas.height = vid.videoHeight;
+            ctx.drawImage(vid, 0, 0, scanCanvas.width, scanCanvas.height);
+            const imgData = ctx.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
+            const code = jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'dontInvert' });
+            if (code && code.data && handleScannedQrText(code.data)) return;
+          }
+          qrScanRaf = requestAnimationFrame(tick);
+        };
+        qrScanRaf = requestAnimationFrame(tick);
+      } catch {
+        statusEl.textContent = 'Camera permission denied — use "Scan QR Image from Gallery" below.';
+      }
+    }
+
+    function setQrTab(mode) {
+      const isShow = mode === 'show';
+      document.getElementById('qrShowPane').classList.toggle('hidden', !isShow);
+      document.getElementById('qrScanPane').classList.toggle('hidden', isShow);
+      document.getElementById('btnQrTabShow').className = `py-1.5 rounded-lg text-xs font-bold ${isShow ? 'bg-emerald-600 text-white' : ''}`;
+      document.getElementById('btnQrTabScan').className = `py-1.5 rounded-lg text-xs font-bold ${!isShow ? 'bg-emerald-600 text-white' : ''}`;
+      if (isShow) stopQrScanner();
+      else startQrCamera();
+    }
+
+    async function buildQrSyncUrl() {
+      const baseUrl = (location.protocol.startsWith('http') && !location.hostname.includes('localhost'))
+        ? location.href.split('#')[0].replace(/index\.html$/, '')
+        : 'https://livemilon1996.github.io/MessMate/';
+      let payload = await buildSignedBackupPayload(false);
+      let token = await encodeSyncToken(JSON.stringify(payload));
+      let syncUrl = `${baseUrl}#sync=${token}`;
+      let scopeText = 'Full Mess Sync (all months, excl. receipt photos)';
+      if (syncUrl.length > 2200) {
+        const mk = selectedMonthKey;
+        const monthData = {
+          members: state.members,
+          expenses: state.expenses.filter(ex => ex.expenseDate.startsWith(mk)).map(ex => ({ ...ex, receiptUri: null })),
+          payments: state.payments.filter(p => p.paymentDate.startsWith(mk)),
+          closedMonths: state.closedMonths.filter(m => m === mk),
+          settings: payload.data.settings
+        };
+        const h = await sha256Hex(JSON.stringify(monthData));
+        payload = { app: 'MessMate', version: 2, exportedAt: new Date().toISOString(), integrity: h ? { alg: 'SHA-256', hash: h } : null, data: monthData };
+        token = await encodeSyncToken(JSON.stringify(payload));
+        syncUrl = `${baseUrl}#sync=${token}`;
+        scopeText = `Selected Month (${formatMonthName(mk)}) Sync`;
+      }
+      return { syncUrl, scopeText };
+    }
+
+    async function openQrSyncModal() {
+      setQrTab('show');
+      openModal('qrModal');
+      if (typeof qrcode !== 'function') {
+        document.getElementById('qrScopeLabel').textContent = 'QR generator offline — switch to Scan QR or use 1-Tap Sync Link.';
+        return;
+      }
+      try {
+        const { syncUrl, scopeText } = await buildQrSyncUrl();
+        const qr = qrcode(0, 'L');
+        qr.addData(syncUrl, 'Byte');
+        qr.make();
+        const count = qr.getModuleCount();
+        const canvas = document.getElementById('qrCanvas');
+        const cell = Math.max(2, Math.floor(220 / count));
+        const margin = 12;
+        const size = count * cell + margin * 2;
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = '#0F1E36';
+        for (let r = 0; r < count; r++) {
+          for (let c = 0; c < count; c++) {
+            if (qr.isDark(r, c)) ctx.fillRect(margin + c * cell, margin + r * cell, cell, cell);
+          }
+        }
+        document.getElementById('qrScopeLabel').textContent = scopeText;
+      } catch (err) {
+        document.getElementById('qrScopeLabel').textContent = 'Data too large for single QR — use 1-Tap Sync Link or Scan QR.';
+      }
+    }
+
+    document.getElementById('btnShowQrSync').addEventListener('click', openQrSyncModal);
+    document.getElementById('btnQrTabShow').addEventListener('click', () => setQrTab('show'));
+    document.getElementById('btnQrTabScan').addEventListener('click', () => setQrTab('scan'));
+    document.getElementById('btnCloseQrModal').addEventListener('click', () => { stopQrScanner(); closeModal('qrModal'); });
+    document.getElementById('qrModal').addEventListener('click', (e) => {
+      if (e.target.id === 'qrModal') { stopQrScanner(); closeModal('qrModal'); }
+    });
+    document.getElementById('inputScanQrImg').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (typeof jsQR !== 'function') return showToast('QR scanner offline');
+      const img = new Image();
+      img.onload = () => {
+        const c = document.getElementById('qrScanCanvas');
+        c.width = img.width; c.height = img.height;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const imgData = ctx.getImageData(0, 0, c.width, c.height);
+        const code = jsQR(imgData.data, imgData.width, imgData.height);
+        if (code && code.data) handleScannedQrText(code.data);
+        else showToast('No QR code found in that image');
+        URL.revokeObjectURL(img.src);
+      };
+      img.src = URL.createObjectURL(file);
+      e.target.value = '';
+    });
+    document.getElementById('btnDownloadQr').addEventListener('click', () => {
+      const canvas = document.getElementById('qrCanvas');
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = `messmate_qr_${new Date().toISOString().slice(0,10)}.png`;
+      a.click();
+      showToast('QR image saved');
+    });
+    document.getElementById('btnShareQr').addEventListener('click', () => {
+      const canvas = document.getElementById('qrCanvas');
+      canvas.toBlob(async (blob) => {
+        if (!blob) return;
+        const file = new File([blob], `messmate_qr_${new Date().toISOString().slice(0,10)}.png`, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ title: 'MessMate QR Sync', text: 'Scan this QR code with camera/Lens to sync MessMate.', files: [file] });
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = file.name;
+        a.click();
+        showToast('QR image saved — share on WhatsApp');
+      }, 'image/png');
+    });
 
     document.getElementById('btnCloseReopenMonth').addEventListener('click', () => {
       const closed = isMonthClosed(selectedMonthKey);
