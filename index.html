@@ -452,13 +452,19 @@
             <button id="btnBackupJson" class="w-full py-2 rounded-xl text-white text-sm font-bold" style="background-color: #0F1E36;">
               Export Full Backup (JSON)
             </button>
-            <button id="btnShareJsonBackup" class="w-full py-2 rounded-xl border border-sky-500 text-sky-600 dark:text-sky-400 text-sm font-bold flex items-center justify-center gap-1.5">
-              <i data-lucide="share-2" class="w-4 h-4"></i><span>Share Backup to Members (.json)</span>
+            <button id="btnShareSyncLink" class="w-full py-2 rounded-xl bg-sky-600 text-white text-sm font-bold flex items-center justify-center gap-1.5">
+              <i data-lucide="link" class="w-4 h-4"></i><span>Share 1-Tap Sync Link (WhatsApp)</span>
+            </button>
+            <button id="btnShareJsonBackup" class="w-full py-2 rounded-xl border border-sky-500 text-sky-600 dark:text-sky-400 text-xs font-bold flex items-center justify-center gap-1.5">
+              <i data-lucide="share-2" class="w-4 h-4"></i><span>Share Sync File (.txt)</span>
             </button>
             <label class="w-full py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold text-center cursor-pointer">
-              Restore / Sync from JSON Backup
-              <input id="inputRestoreJson" type="file" accept=".json,application/json" class="hidden" />
+              Restore / Sync from File (.json / .txt)
+              <input id="inputRestoreJson" type="file" accept=".json,.txt,application/json,text/plain" class="hidden" />
             </label>
+            <button id="btnPasteSyncText" class="w-full py-2 rounded-xl border text-xs font-bold">
+              Paste Sync Text from WhatsApp
+            </button>
             <div class="pt-2">
               <button id="btnSettingsShareApp" class="w-full py-2 rounded-xl border border-emerald-500 text-emerald-600 text-xs font-bold mb-2" data-i18n="shareAppBtn">Share App With Friends</button>
               <button id="btnClearAllData" class="w-full py-2 rounded-xl border border-red-400 text-red-500 text-xs font-bold">Clear All Data</button>
@@ -714,6 +720,22 @@
         <button id="btnConfirmCancel" class="px-4 py-2 rounded-xl border text-xs font-bold">Cancel</button>
         <button id="btnConfirmMerge" class="hidden px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold">Smart Merge</button>
         <button id="btnConfirmOk" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PASTE SYNC TEXT -->
+  <div id="pasteSyncModal" class="fixed inset-0 z-50 hidden bg-black/60 items-center justify-center p-4">
+    <div class="card w-full max-w-md p-5 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base">Paste Sync Text</h3>
+        <button id="btnClosePasteSync" class="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p class="text-xs text-slate-400">Paste the MessMate JSON sync text shared on WhatsApp/Messenger below:</p>
+      <textarea id="pasteSyncInput" rows="5" class="input-field font-mono text-xs" placeholder='{"app":"MessMate",...}'></textarea>
+      <div class="flex justify-end gap-2">
+        <button id="btnCancelPasteSync" class="px-4 py-2 rounded-xl border text-xs font-bold">Cancel</button>
+        <button id="btnApplyPasteSync" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Verify & Sync</button>
       </div>
     </div>
   </div>
@@ -1946,12 +1968,12 @@
       showToast('Excel report downloaded');
     });
 
-    async function buildSignedBackupPayload() {
+    async function buildSignedBackupPayload(includeReceipts = true) {
       state.settings.lastBackupAt = new Date().toISOString();
       saveState();
       const exportData = {
         members: state.members,
-        expenses: state.expenses,
+        expenses: includeReceipts ? state.expenses : state.expenses.map(ex => ({ ...ex, receiptUri: null })),
         payments: state.payments,
         closedMonths: state.closedMonths,
         settings: {
@@ -1985,34 +2007,140 @@
 
     async function shareJsonBackup() {
       const payload = await buildSignedBackupPayload();
-      const jsonStr = JSON.stringify(payload, null, 2);
-      const filename = `messmate_sync_${new Date().toISOString().slice(0,10)}.json`;
-      const file = new File([jsonStr], filename, { type: 'application/json' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      const compactJson = JSON.stringify(payload);
+      const filename = `messmate_sync_${new Date().toISOString().slice(0,10)}.txt`;
+      const txtFile = new File([compactJson], filename, { type: 'text/plain' });
+
+      if (navigator.canShare && navigator.canShare({ files: [txtFile] })) {
         try {
           await navigator.share({
-            title: 'MessMate Verified Backup',
-            text: 'Open MessMate -> Settings -> Restore / Sync from JSON Backup and select this file to sync.',
-            files: [file]
+            title: 'MessMate Verified Sync',
+            text: 'Open MessMate -> Settings -> Restore / Sync from File and select this file.',
+            files: [txtFile]
           });
           renderSettings();
-          showToast('Backup shared with members');
+          showToast('Sync file shared!');
           return;
         } catch (err) {
           if (err && err.name === 'AbortError') return;
         }
       }
+
+      if (navigator.share && compactJson.length <= 60000) {
+        try {
+          await navigator.share({
+            title: 'MessMate Verified Sync',
+            text: compactJson
+          });
+          renderSettings();
+          showToast('Sync text shared!');
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(compactJson);
+          renderSettings();
+          showToast('Sync text copied! Paste in WhatsApp');
+          return;
+        } catch {}
+      }
+
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(file);
+      a.href = URL.createObjectURL(txtFile);
       a.download = filename;
       a.click();
       renderSettings();
-      showToast('File downloaded — send it to members via WhatsApp/Telegram');
+      showToast('Sync file saved — share via WhatsApp');
+    }
+
+    function toBase64Url(bytes) {
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function fromBase64Url(str) {
+      const b64 = str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4);
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes;
+    }
+
+    async function encodeSyncToken(jsonStr) {
+      const rawBytes = new TextEncoder().encode(jsonStr);
+      if (typeof CompressionStream !== 'undefined') {
+        try {
+          const cs = new CompressionStream('gzip');
+          const writer = cs.writable.getWriter();
+          writer.write(rawBytes);
+          writer.close();
+          const buf = await new Response(cs.readable).arrayBuffer();
+          return 'gz:' + toBase64Url(new Uint8Array(buf));
+        } catch {}
+      }
+      return 'raw:' + toBase64Url(rawBytes);
+    }
+
+    async function decodeSyncToken(token) {
+      if (token.startsWith('gz:') && typeof DecompressionStream !== 'undefined') {
+        const bytes = fromBase64Url(token.slice(3));
+        const ds = new DecompressionStream('gzip');
+        const writer = ds.writable.getWriter();
+        writer.write(bytes);
+        writer.close();
+        const buf = await new Response(ds.readable).arrayBuffer();
+        return new TextDecoder().decode(buf);
+      }
+      if (token.startsWith('raw:')) {
+        return new TextDecoder().decode(fromBase64Url(token.slice(4)));
+      }
+      throw new Error('Unsupported sync link format');
+    }
+
+    async function shareSyncLink() {
+      const payload = await buildSignedBackupPayload(false);
+      const token = await encodeSyncToken(JSON.stringify(payload));
+      const baseUrl = (location.protocol.startsWith('http') && !location.hostname.includes('localhost'))
+        ? location.href.split('#')[0].replace(/index\.html$/, '')
+        : 'https://livemilon1996.github.io/MessMate/';
+      const syncUrl = `${baseUrl}#sync=${token}`;
+      if (syncUrl.length > 16000) {
+        showToast('Data too large for link — sharing file instead');
+        return shareJsonBackup();
+      }
+      const msg = state.settings.language === 'bn'
+        ? 'MessMate হিসাব সিঙ্ক করতে এই লিংকে ট্যাপ করো (রসিদ ছবি বাদে):'
+        : 'Tap this link to verify & sync MessMate data:';
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'MessMate 1-Tap Sync', text: msg, url: syncUrl });
+          renderSettings();
+          showToast('Sync link shared!');
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(`${msg}\n${syncUrl}`);
+          renderSettings();
+          showToast('Sync link copied! Paste in WhatsApp');
+          return;
+        } catch {}
+      }
+      fallbackCopy(`${msg}\n${syncUrl}`);
     }
 
     document.getElementById('btnExportJsonRep').addEventListener('click', downloadJsonBackup);
     document.getElementById('btnBackupJson').addEventListener('click', downloadJsonBackup);
     document.getElementById('btnShareJsonBackup').addEventListener('click', shareJsonBackup);
+    document.getElementById('btnShareSyncLink').addEventListener('click', shareSyncLink);
 
     document.getElementById('btnCloseReopenMonth').addEventListener('click', () => {
       const closed = isMonthClosed(selectedMonthKey);
@@ -2076,14 +2204,10 @@
       }
     });
 
-    document.getElementById('inputRestoreJson').addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = async () => {
-        try {
-          if (file.size > 10 * 1024 * 1024) throw new Error('Backup file too large (max 10MB)');
-          const parsed = safeJsonParse(String(reader.result || ''));
+    async function processRestoreText(rawText) {
+      try {
+          if (rawText.length > 10 * 1024 * 1024) throw new Error('Backup data too large (max 10MB)');
+          const parsed = safeJsonParse(String(rawText || '').trim());
           if (!parsed || typeof parsed !== 'object' || parsed.app !== 'MessMate' || !parsed.data || typeof parsed.data !== 'object') {
             throw new Error('Invalid MessMate backup');
           }
@@ -2203,9 +2327,33 @@
         } catch (err) {
           showToast('Blocked unsafe or corrupted backup file');
         }
-      };
+    }
+
+    document.getElementById('inputRestoreJson').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (file.size > 10 * 1024 * 1024) {
+        showToast('Backup file too large (max 10MB)');
+        e.target.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => processRestoreText(String(reader.result || ''));
       reader.readAsText(file);
       e.target.value = '';
+    });
+
+    document.getElementById('btnPasteSyncText').addEventListener('click', () => {
+      document.getElementById('pasteSyncInput').value = '';
+      openModal('pasteSyncModal');
+    });
+    document.getElementById('btnClosePasteSync').addEventListener('click', () => closeModal('pasteSyncModal'));
+    document.getElementById('btnCancelPasteSync').addEventListener('click', () => closeModal('pasteSyncModal'));
+    document.getElementById('btnApplyPasteSync').addEventListener('click', () => {
+      const txt = document.getElementById('pasteSyncInput').value.trim();
+      if (!txt) return showToast('Please paste sync text first');
+      closeModal('pasteSyncModal');
+      processRestoreText(txt);
     });
 
 
@@ -2313,14 +2461,25 @@
       lo.classList.remove('hidden'); lo.classList.add('flex');
     }
     let initialTab = 'dashboard';
+    let incomingSyncToken = null;
     try {
-      const hashTab = location.hash.replace('#', '').trim();
-      const storedTab = localStorage.getItem('messmate_active_tab') || '';
-      if (VALID_TABS.includes(hashTab)) initialTab = hashTab;
-      else if (VALID_TABS.includes(storedTab)) initialTab = storedTab;
+      const rawHash = location.hash || '';
+      if (rawHash.startsWith('#sync=')) {
+        incomingSyncToken = rawHash.slice(6).trim();
+      } else {
+        const hashTab = rawHash.replace('#', '').trim();
+        const storedTab = localStorage.getItem('messmate_active_tab') || '';
+        if (VALID_TABS.includes(hashTab)) initialTab = hashTab;
+        else if (VALID_TABS.includes(storedTab)) initialTab = storedTab;
+      }
     } catch {}
     switchTab(initialTab);
     renderAll();
+    if (incomingSyncToken) {
+      decodeSyncToken(incomingSyncToken)
+        .then(jsonStr => processRestoreText(jsonStr))
+        .catch(() => showToast('Invalid or corrupted sync link'));
+    }
   </script>
 </body>
 </html>
