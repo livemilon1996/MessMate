@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MessMate – Personal Mess Expense Manager</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --navy: #0F1E36;
+      --navy-light: #1E3A5F;
+      --green: #16A34A;
+      --green-soft: #DCFCE7;
+      --bg: #F5F7FA;
+      --surface: #FFFFFF;
+      --surface-alt: #EEF2F6;
+      --text: #0F1E36;
+      --text-muted: #5A6B82;
+      --border: #E2E8F0;
+    }
+    .dark {
+      --bg: #0B1320;
+      --surface: #131F33;
+      --surface-alt: #1B2B45;
+      --text: #F1F5F9;
+      --text-muted: #94A3B8;
+      --border: #233552;
+      --green-soft: #143322;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      transition: background-color 0.2s, color 0.2s;
+    }
+    .card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+    }
+    .input-field {
+      background-color: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      width: 100%;
+      outline: none;
+    }
+    .input-field:focus {
+      border-color: var(--green);
+      box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.2);
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; color: #000 !important; }
+      .card { border: 1px solid #ccc !important; box-shadow: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24">
+
+  <!-- PIN Lock Overlay -->
+  <div id="lockOverlay" class="fixed inset-0 z-50 hidden flex-col items-center justify-center p-6 text-white" style="background-color: #0F1E36;">
+    <div class="w-16 h-16 rounded-2xl bg-emerald-600/20 flex items-center justify-center mb-4">
+      <i data-lucide="shield-check" class="w-9 h-9 text-emerald-400"></i>
+    </div>
+    <h2 class="text-2xl font-extrabold" data-i18n="lockTitle">MessMate Locked</h2>
+    <p class="text-slate-300 text-sm mt-1 mb-5" data-i18n="enterPin">Enter your 4-digit PIN</p>
+    <input id="pinUnlockInput" type="password" maxlength="4" inputmode="numeric" placeholder="••••"
+      class="w-44 text-center text-2xl tracking-[0.5em] py-3 rounded-xl text-slate-900 bg-white font-bold outline-none" />
+    <p id="pinErrorMsg" class="text-red-300 text-sm mt-3 hidden">Incorrect PIN</p>
+  </div>
+
+  <!-- Top App Bar -->
+  <header class="sticky top-0 z-30 no-print text-white shadow-md" style="background-color: #0F1E36;">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center font-extrabold text-white shadow">M</div>
+        <div>
+          <h1 class="text-lg font-extrabold leading-tight tracking-tight" data-i18n="appName">MessMate</h1>
+          <p class="text-[11px] text-slate-300" data-i18n="appSubtitle">Personal Mess Expense Manager</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btnCalcTop" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center gap-1.5 transition" title="Calculator">
+          <i data-lucide="calculator" class="w-4 h-4"></i>
+          <span class="hidden sm:inline" data-i18n="calculator">Calculator</span>
+        </button>
+        <button id="btnLangToggle" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold transition">
+          বাংলা
+        </button>
+        <button id="btnThemeToggle" class="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition" title="Toggle Theme">
+          <i data-lucide="moon" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="max-w-6xl mx-auto px-2 sm:px-4 flex overflow-x-auto gap-1 border-t border-white/10">
+      <button data-tab="dashboard" class="nav-tab px-3 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-emerald-400 text-white whitespace-nowrap flex items-center gap-1.5">
+        <i data-lucide="layout-dashboard" class="w-4 h-4"></i><span data-i18n="tabDashboard">Dashboard</span>
+      </button>
+      <button data-tab="expenses" class="nav-tab px-3 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap flex items-center gap-1.5">
+        <i data-lucide="receipt" class="w-4 h-4"></i><span data-i18n="tabExpenses">Expenses</span>
+      </button>
+      <button data-tab="members" class="nav-tab px-3 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap flex items-center gap-1.5">
+        <i data-lucide="users" class="w-4 h-4"></i><span data-i18n="tabMembers">Members</span>
+      </button>
+      <button data-tab="calendar" class="nav-tab px-3 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap flex items-center gap-1.5">
+        <i data-lucide="calendar-days" class="w-4 h-4"></i><span data-i18n="tabCalendar">Calendar</span>
+      </button>
+      <button data-tab="reports" class="nav-tab px-3 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap flex items-center gap-1.5">
+        <i data-lucide="file-bar-chart" class="w-4 h-4"></i><span data-i18n="tabReports">Reports</span>
+      </button>
+      <button data-tab="settings" class="nav-tab px-3 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap flex items-center gap-1.5">
+        <i data-lucide="settings" class="w-4 h-4"></i><span data-i18n="tabSettings">Settings</span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- Month Selector Bar -->
+  <div class="max-w-6xl mx-auto px-4 pt-4 no-print" id="monthBarWrap">
+    <div class="card px-3 py-2 flex items-center justify-between shadow-sm">
+      <button id="btnPrevMonth" class="p-1.5 rounded-lg hover:bg-slate-200/50 dark:hover:bg-slate-700/50 transition">
+        <i data-lucide="chevron-left" class="w-5 h-5"></i>
+      </button>
+      <div class="flex items-center gap-2">
+        <span id="monthLabel" class="font-bold text-base sm:text-lg">December 2026</span>
+        <span id="monthClosedBadge" class="hidden text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-white">CLOSED</span>
+      </div>
+      <button id="btnNextMonth" class="p-1.5 rounded-lg hover:bg-slate-200/50 dark:hover:bg-slate-700/50 transition">
+        <i data-lucide="chevron-right" class="w-5 h-5"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl mx-auto px-4 pt-4">
+    <!-- TAB 1: DASHBOARD -->
+    <section id="view-dashboard" class="tab-view space-y-4">
+      <div id="closedBanner" class="hidden rounded-xl border border-amber-400 bg-amber-50 dark:bg-amber-950/40 px-4 py-2.5 text-xs font-medium text-amber-800 dark:text-amber-200 flex items-center gap-2">
+        <i data-lucide="lock" class="w-4 h-4 shrink-0"></i>
+        <span data-i18n="monthClosedBanner">This month is closed. Reopen it in Reports to make edits.</span>
+      </div>
+
+      <!-- KPI Hero Grid -->
+      <div class="rounded-2xl p-5 text-white shadow-lg" style="background: linear-gradient(135deg, #0F1E36 0%, #1E3A5F 100%);">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="text-xs uppercase tracking-wider text-slate-300 font-semibold" data-i18n="totalMarketExpense">Total Market Expense</p>
+            <p id="kpiTotalExpense" class="text-3xl sm:text-4xl font-extrabold mt-1">৳0.00</p>
+          </div>
+          <span id="kpiStatusBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-600 text-white">Settled</span>
+        </div>
+        <div class="grid grid-cols-3 gap-3 mt-5 pt-4 border-t border-white/15">
+          <div>
+            <p class="text-[11px] text-slate-300" data-i18n="activeMembers">Active Members</p>
+            <p id="kpiActiveMembers" class="text-lg font-bold mt-0.5">0</p>
+          </div>
+          <div>
+            <p class="text-[11px] text-slate-300" data-i18n="avgShare">Avg. Share</p>
+            <p id="kpiAvgShare" class="text-lg font-bold mt-0.5">৳0</p>
+          </div>
+          <div>
+            <p class="text-[11px] text-slate-300" data-i18n="highestSpender">Highest Spender</p>
+            <p id="kpiHighestSpender" class="text-lg font-bold text-emerald-300 mt-0.5 truncate">—</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Member Balances & Settlement Plan -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="card p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-bold text-sm sm:text-base" data-i18n="memberBalances">Member Balances</h2>
+            <span class="text-xs text-slate-400" data-i18n="highestFirst">Highest spender first</span>
+          </div>
+          <div id="dashBalancesList" class="divide-y divide-slate-200 dark:divide-slate-700/60"></div>
+        </div>
+
+        <div class="card p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-bold text-sm sm:text-base" data-i18n="settlementPlan">Settlement Plan</h2>
+            <button id="btnQuickPayment" class="text-xs font-bold text-emerald-600 hover:underline flex items-center gap-1">
+              <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+              <span data-i18n="recordPayment">Record Payment</span>
+            </button>
+          </div>
+          <div id="dashSettlementList" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="card p-4 shadow-sm">
+          <h3 class="font-bold text-sm mb-3" data-i18n="dailyExpensesChart">Daily Expenses</h3>
+          <div class="relative h-60">
+            <canvas id="dailyChartCanvas"></canvas>
+          </div>
+        </div>
+        <div class="card p-4 shadow-sm">
+          <h3 class="font-bold text-sm mb-3" data-i18n="monthlyComparisonChart">6-Month Expense Comparison</h3>
+          <div class="relative h-60">
+            <canvas id="monthlyChartCanvas"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Transactions -->
+      <div class="card p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-bold text-sm sm:text-base" data-i18n="recentTransactions">Recent Transactions</h2>
+          <button id="btnViewAllExpenses" class="text-xs font-semibold text-emerald-600 hover:underline" data-i18n="viewAll">View All</button>
+        </div>
+        <div id="dashRecentList" class="divide-y divide-slate-200 dark:divide-slate-700/60"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: EXPENSES -->
+    <section id="view-expenses" class="tab-view hidden space-y-4">
+      <div class="card p-4 shadow-sm flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <div class="relative flex-1">
+          <input id="expSearchInput" type="text" class="input-field pl-9 text-sm" placeholder="Search description, shop, or notes..." />
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+        </div>
+        <select id="expMemberFilter" class="input-field sm:w-48 text-sm"></select>
+        <input id="expDateFilter" type="date" class="input-field sm:w-44 text-sm" />
+        <button id="btnClearFilters" class="px-3 py-2 rounded-lg border text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="clear">Clear</button>
+      </div>
+
+      <div id="expensesListContainer" class="space-y-2.5"></div>
+    </section>
+
+    <!-- TAB 3: MEMBERS -->
+    <section id="view-members" class="tab-view hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold" data-i18n="messMembers">Mess Members</h2>
+        <button id="btnAddMember" class="px-4 py-2 rounded-xl text-white text-sm font-bold flex items-center gap-1.5 shadow" style="background-color: #0F1E36;">
+          <i data-lucide="user-plus" class="w-4 h-4"></i>
+          <span data-i18n="addMember">Add Member</span>
+        </button>
+      </div>
+      <div id="membersListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+    </section>
+
+    <!-- TAB 4: CALENDAR -->
+    <section id="view-calendar" class="tab-view hidden space-y-4">
+      <div class="card p-4 shadow-sm">
+        <div class="grid grid-cols-7 gap-1 text-center text-xs font-bold text-slate-400 mb-2">
+          <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+        </div>
+        <div id="calendarGrid" class="grid grid-cols-7 gap-1.5"></div>
+      </div>
+
+      <div class="card p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 id="calSelectedTitle" class="font-bold text-sm sm:text-base">Expenses on 2026-12-01</h3>
+            <p id="calSelectedMeta" class="text-xs text-emerald-600 font-semibold mt-0.5"></p>
+          </div>
+          <button id="btnCalAddExpense" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">+ Add Expense</button>
+        </div>
+        <div id="calDayExpensesList" class="divide-y divide-slate-200 dark:divide-slate-700/60"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: REPORTS -->
+    <section id="view-reports" class="tab-view hidden space-y-4">
+      <div class="card p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 no-print">
+        <div class="flex items-center gap-2">
+          <h2 class="font-bold text-base" data-i18n="monthlyReports">Monthly Reports</h2>
+          <span id="reportStatusChip" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">OPEN</span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btnExportPdf" class="px-3 py-2 rounded-xl text-white text-xs font-bold flex items-center gap-1.5" style="background-color: #0F1E36;">
+            <i data-lucide="printer" class="w-4 h-4"></i><span data-i18n="exportPdf">Print / PDF</span>
+          </button>
+          <button id="btnExportExcel" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i><span data-i18n="exportExcel">Export Excel (.xlsx)</span>
+          </button>
+          <button id="btnExportJsonRep" class="px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="download" class="w-4 h-4"></i><span>JSON</span>
+          </button>
+          <button id="btnCloseReopenMonth" class="px-3 py-2 rounded-xl border border-amber-500 text-amber-600 text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="lock" class="w-4 h-4"></i><span id="closeReopenLabel">Close Month</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="card p-5 shadow-sm space-y-5" id="printableReportArea">
+        <div class="flex items-center justify-between border-b pb-3 border-slate-200 dark:border-slate-700">
+          <div>
+            <h3 class="text-xl font-extrabold">MessMate Monthly Report</h3>
+            <p id="repMonthSubtitle" class="text-xs text-slate-400">December 2026</p>
+          </div>
+          <div class="text-right">
+            <p class="text-xs text-slate-400" data-i18n="totalMarketExpense">Total Market Expense</p>
+            <p id="repTotalAmt" class="text-2xl font-extrabold text-emerald-600">৳0.00</p>
+          </div>
+        </div>
+
+        <div>
+          <h4 class="font-bold text-sm mb-2" data-i18n="memberBalances">Member Balances</h4>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead>
+                <tr class="text-xs uppercase text-slate-400 border-b border-slate-200 dark:border-slate-700">
+                  <th class="py-2">Member</th>
+                  <th class="py-2 text-right">Paid</th>
+                  <th class="py-2 text-right">Share</th>
+                  <th class="py-2 text-right">Payments</th>
+                  <th class="py-2 text-right">Net Balance</th>
+                </tr>
+              </thead>
+              <tbody id="repMemberTable" class="divide-y divide-slate-200 dark:divide-slate-700/60"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <h4 class="font-bold text-sm mb-2" data-i18n="settlementPlan">Final Settlement Instructions</h4>
+          <div id="repSettlements" class="space-y-2"></div>
+        </div>
+
+        <div>
+          <h4 class="font-bold text-sm mb-2" data-i18n="paymentHistory">Payment History</h4>
+          <div id="repPayments" class="divide-y divide-slate-200 dark:divide-slate-700/60"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: SETTINGS -->
+    <section id="view-settings" class="tab-view hidden space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="card p-4 shadow-sm space-y-3">
+          <h3 class="font-bold text-sm" data-i18n="preferences">Preferences</h3>
+          <div>
+            <label class="text-xs font-semibold text-slate-400" data-i18n="currency">Currency</label>
+            <select id="setCurrency" class="input-field mt-1 text-sm">
+              <option value="BDT">BDT (৳)</option>
+              <option value="USD">USD ($)</option>
+              <option value="INR">INR (₹)</option>
+              <option value="AED">AED (د.إ)</option>
+              <option value="EUR">EUR (€)</option>
+              <option value="GBP">GBP (£)</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-400" data-i18n="ownerName">App Owner Name</label>
+            <input id="setOwnerName" type="text" class="input-field mt-1 text-sm" />
+          </div>
+          <div class="flex items-center justify-between pt-2">
+            <span class="text-sm font-semibold" data-i18n="pinLock">4-Digit PIN Lock</span>
+            <button id="btnTogglePin" class="px-3 py-1.5 rounded-lg border text-xs font-bold">Enable PIN</button>
+          </div>
+        </div>
+
+        <div class="card p-4 shadow-sm space-y-3">
+          <h3 class="font-bold text-sm" data-i18n="backupRestore">Backup & Restore</h3>
+          <p class="text-xs text-slate-400">Last Backup: <span id="lastBackupLabel">Never</span></p>
+          <div class="flex flex-col gap-2">
+            <button id="btnBackupJson" class="w-full py-2 rounded-xl text-white text-sm font-bold" style="background-color: #0F1E36;">
+              Export Full Backup (JSON)
+            </button>
+            <label class="w-full py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold text-center cursor-pointer">
+              Restore from JSON Backup
+              <input id="inputRestoreJson" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+            <div class="pt-2">
+              <button id="btnClearAllData" class="w-full py-2 rounded-xl border border-red-400 text-red-500 text-xs font-bold">Clear All Data</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Floating Add Expense Button -->
+  <button id="fabAddExpense" class="no-print fixed bottom-5 right-5 z-30 px-5 py-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-xl flex items-center gap-2 transition transform hover:scale-105">
+    <i data-lucide="plus" class="w-5 h-5"></i>
+    <span data-i18n="addExpense">Add Expense</span>
+  </button>
+
+  <!-- MODAL: ADD / EDIT EXPENSE -->
+  <div id="expenseModal" class="fixed inset-0 z-40 hidden bg-black/50 items-center justify-center p-4 overflow-y-auto">
+    <div class="card w-full max-w-lg p-5 shadow-2xl my-auto max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="expModalTitle" class="text-lg font-bold">Add Expense</h3>
+        <button id="btnCloseExpModal" class="p-1 rounded-lg hover:bg-slate-200/50"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="flex rounded-xl p-1 mb-4" style="background-color: var(--surface-alt);">
+        <button id="tabModeQuick" class="flex-1 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white">Quick Entry</button>
+        <button id="tabModeDetailed" class="flex-1 py-1.5 rounded-lg text-xs font-bold">Detailed Entry</button>
+      </div>
+
+      <div class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-semibold text-slate-400">Date</label>
+            <input id="expFormDate" type="date" class="input-field mt-1 text-sm" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-400">Buyer / Member</label>
+            <select id="expFormMember" class="input-field mt-1 text-sm"></select>
+          </div>
+        </div>
+
+        <div id="quickAmountWrap">
+          <label class="text-xs font-semibold text-slate-400">Total Amount</label>
+          <div class="flex gap-2 mt-1">
+            <input id="expFormAmount" type="number" step="0.01" min="0" placeholder="0.00" class="input-field text-sm font-bold" />
+            <button id="btnOpenCalcFromExp" class="px-3 rounded-xl border text-xs font-bold flex items-center gap-1 shrink-0">
+              <i data-lucide="calculator" class="w-4 h-4"></i> Calc
+            </button>
+          </div>
+        </div>
+
+        <div id="detailedItemsWrap" class="hidden space-y-2 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold">Grocery Items</span>
+            <button id="btnAddItemRow" class="text-xs font-bold text-emerald-600">+ Add Item</button>
+          </div>
+          <div id="itemRowsContainer" class="space-y-2"></div>
+          <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-700">
+            <span class="text-xs font-bold">Calculated Sum: <span id="itemsCalcTotal" class="text-emerald-600">৳0.00</span></span>
+            <label class="flex items-center gap-1.5 text-xs">
+              <input id="expOverrideCheck" type="checkbox" /> Override total
+            </label>
+          </div>
+          <input id="expOverrideInput" type="number" step="0.01" placeholder="Manual override total" class="input-field text-sm hidden" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-semibold text-slate-400">Description</label>
+            <input id="expFormDesc" type="text" placeholder="e.g., Fish & Vegetables" class="input-field mt-1 text-sm" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-400">Shop / Market</label>
+            <input id="expFormShop" type="text" placeholder="e.g., Kawran Bazar" class="input-field mt-1 text-sm" />
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-slate-400">Receipt Image (Optional)</label>
+          <input id="expFormReceipt" type="file" accept="image/*" class="input-field mt-1 text-xs" />
+          <img id="expReceiptPreview" class="hidden mt-2 max-h-36 rounded-lg object-cover border" alt="Receipt" />
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-slate-400">Notes</label>
+          <input id="expFormNotes" type="text" class="input-field mt-1 text-sm" />
+        </div>
+
+        <div class="flex gap-2 pt-2">
+          <button id="btnSaveExpense" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">Save Expense</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD / EDIT MEMBER -->
+  <div id="memberModal" class="fixed inset-0 z-40 hidden bg-black/50 items-center justify-center p-4">
+    <div class="card w-full max-w-md p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="memModalTitle" class="text-lg font-bold">Add Member</h3>
+        <button id="btnCloseMemModal" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="space-y-3">
+        <input id="memFormName" type="text" placeholder="Full Name *" class="input-field text-sm" />
+        <input id="memFormNick" type="text" placeholder="Nickname" class="input-field text-sm" />
+        <input id="memFormPhone" type="tel" placeholder="Phone (Optional)" class="input-field text-sm" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-slate-400">Join Date *</label>
+            <input id="memFormJoin" type="date" class="input-field mt-1 text-sm" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400">Leave Date (Optional)</label>
+            <input id="memFormLeave" type="date" class="input-field mt-1 text-sm" />
+          </div>
+        </div>
+        <input id="memFormNotes" type="text" placeholder="Notes" class="input-field text-sm" />
+        <button id="btnSaveMember" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">Save Member</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: RECORD PAYMENT -->
+  <div id="paymentModal" class="fixed inset-0 z-40 hidden bg-black/50 items-center justify-center p-4">
+    <div class="card w-full max-w-md p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold">Record Settlement Payment</h3>
+        <button id="btnClosePayModal" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="text-xs text-slate-400">Payer (Who Pays)</label>
+          <select id="payFormPayer" class="input-field mt-1 text-sm"></select>
+        </div>
+        <div>
+          <label class="text-xs text-slate-400">Receiver (Who Receives)</label>
+          <select id="payFormReceiver" class="input-field mt-1 text-sm"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-slate-400">Amount</label>
+            <input id="payFormAmount" type="number" step="0.01" class="input-field mt-1 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400">Date</label>
+            <input id="payFormDate" type="date" class="input-field mt-1 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="text-xs text-slate-400">Method</label>
+          <select id="payFormMethod" class="input-field mt-1 text-sm">
+            <option value="Cash">Cash</option>
+            <option value="bKash">bKash</option>
+            <option value="Nagad">Nagad</option>
+            <option value="Bank">Bank Transfer</option>
+          </select>
+        </div>
+        <input id="payFormNotes" type="text" placeholder="Notes" class="input-field text-sm" />
+        <button id="btnSavePayment" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">Save Payment</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CALCULATOR -->
+  <div id="calcModal" class="fixed inset-0 z-50 hidden bg-black/50 items-center justify-center p-4">
+    <div class="card w-full max-w-xs p-4 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="font-bold text-sm">In-App Calculator</h3>
+        <button id="btnCloseCalcModal" class="p-1"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="rounded-xl p-3 text-right text-white mb-3" style="background-color: #0F1E36;">
+        <div id="calcHistoryLine" class="text-[11px] text-slate-400 h-4 truncate"></div>
+        <div id="calcDisplay" class="text-2xl font-extrabold truncate">0</div>
+      </div>
+      <div id="calcKeypad" class="grid grid-cols-4 gap-2 mb-3"></div>
+      <button id="btnUseCalcAmount" class="w-full py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Use in Add Expense</button>
+    </div>
+  </div>
+
+  <!-- MODAL: IN-PAGE CONFIRMATION -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-black/60 items-center justify-center p-4">
+    <div class="card w-full max-w-sm p-5 shadow-2xl">
+      <h3 id="confirmTitle" class="font-bold text-base mb-1">Confirm</h3>
+      <p id="confirmMessage" class="text-sm text-slate-500 dark:text-slate-300 mb-4"></p>
+      <div class="flex justify-end gap-2">
+        <button id="btnConfirmCancel" class="px-4 py-2 rounded-xl border text-xs font-bold">Cancel</button>
+        <button id="btnConfirmOk" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SET PIN -->
+  <div id="pinSetModal" class="fixed inset-0 z-50 hidden bg-black/60 items-center justify-center p-4">
+    <div class="card w-full max-w-xs p-5 shadow-2xl">
+      <h3 class="font-bold text-base mb-2">Set 4-Digit PIN</h3>
+      <input id="pinSetInput" type="password" maxlength="4" inputmode="numeric" placeholder="••••" class="input-field text-center text-xl tracking-[0.4em] mb-4" />
+      <div class="flex justify-end gap-2">
+        <button id="btnPinSetCancel" class="px-3 py-1.5 rounded-lg border text-xs font-bold">Cancel</button>
+        <button id="btnPinSetSave" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">Save PIN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toastEl" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg"></div>
+
+  <script>
+    // ==================== STATE & PERSISTENCE ====================
+    const STORAGE_KEY = 'messmate_web_v1';
+    const CURRENCY_SYMBOLS = { BDT: '৳', USD: '$', INR: '₹', AED: 'د.إ', EUR: '€', GBP: '£' };
+
+    const I18N = {
+      en: {
+        appName: 'MessMate', appSubtitle: 'Personal Mess Expense Manager',
+        tabDashboard: 'Dashboard', tabExpenses: 'Expenses', tabMembers: 'Members',
+        tabCalendar: 'Calendar', tabReports: 'Reports', tabSettings: 'Settings',
+        calculator: 'Calculator', totalMarketExpense: 'Total Market Expense',
+        activeMembers: 'Active Members', avgShare: 'Avg. Share', highestSpender: 'Highest Spender',
+        memberBalances: 'Member Balances', highestFirst: 'Highest spender first',
+        settlementPlan: 'Settlement Plan', recordPayment: 'Record Payment',
+        dailyExpensesChart: 'Daily Expenses', monthlyComparisonChart: '6-Month Expense Comparison',
+        recentTransactions: 'Recent Transactions', viewAll: 'View All',
+        addExpense: 'Add Expense', addMember: 'Add Member', messMembers: 'Mess Members',
+        monthlyReports: 'Monthly Reports', exportPdf: 'Print / PDF', exportExcel: 'Export Excel (.xlsx)',
+        paymentHistory: 'Payment History', preferences: 'Preferences', currency: 'Currency',
+        ownerName: 'App Owner Name', pinLock: '4-Digit PIN Lock', backupRestore: 'Backup & Restore',
+        clear: 'Clear', monthClosedBanner: 'This month is closed. Reopen it in Reports to make edits.',
+        lockTitle: 'MessMate Locked', enterPin: 'Enter your 4-digit PIN'
+      },
+      bn: {
+        appName: 'মেসমেট (MessMate)', appSubtitle: 'ব্যক্তিগত মেস খরচ ব্যবস্থাপক',
+        tabDashboard: 'ড্যাশবোর্ড', tabExpenses: 'খরচ', tabMembers: 'সদস্য',
+        tabCalendar: 'ক্যালেন্ডার', tabReports: 'রিপোর্ট', tabSettings: 'সেটিংস',
+        calculator: 'ক্যালকুলেটর', totalMarketExpense: 'মোট বাজার খরচ',
+        activeMembers: 'সক্রিয় সদস্য', avgShare: 'গড় ভাগ', highestSpender: 'সর্বোচ্চ ব্যয়কারী',
+        memberBalances: 'সদস্যদের ব্যালেন্স', highestFirst: 'সর্বোচ্চ ব্যয়কারী উপরে',
+        settlementPlan: 'চূড়ান্ত হিসাব পরিকল্পনা', recordPayment: 'পেমেন্ট যোগ',
+        dailyExpensesChart: 'দৈনিক খরচ', monthlyComparisonChart: '৬ মাসের তুলনা',
+        recentTransactions: 'সাম্প্রতিক লেনদেন', viewAll: 'সব দেখুন',
+        addExpense: 'খরচ যোগ করুন', addMember: 'সদস্য যোগ করুন', messMembers: 'মেস সদস্যবৃন্দ',
+        monthlyReports: 'মাসিক রিপোর্ট', exportPdf: 'PDF / প্রিন্ট', exportExcel: 'Excel (.xlsx)',
+        paymentHistory: 'পেমেন্ট ইতিহাস', preferences: 'পছন্দসমূহ', currency: 'মুদ্রা',
+        ownerName: 'মালিকের নাম', pinLock: '৪-সংখ্যার পিন লক', backupRestore: 'ব্যাকআপ ও রিস্টোর',
+        clear: 'মুছুন', monthClosedBanner: 'এই মাসটি বন্ধ আছে। সম্পাদনার জন্য রিপোর্ট থেকে খুলুন।',
+        lockTitle: 'মেসমেট লক করা আছে', enterPin: 'আপনার ৪-সংখ্যার পিন দিন'
+      }
+    };
+
+    function createEmptyState() {
+      return {
+        members: [],
+        expenses: [],
+        payments: [],
+        closedMonths: [],
+        settings: {
+          language: 'en', currency: 'BDT', dark: false, ownerName: 'Owner',
+          pin: null, lastBackupAt: null
+        }
+      };
+    }
+
+    let state = loadState();
+    let currentTab = 'dashboard';
+    let selectedMonthKey = new Date().toISOString().slice(0, 7);
+    let selectedCalDate = new Date().toISOString().slice(0, 10);
+    let editingExpenseId = null;
+    let editingMemberId = null;
+    let entryMode = 'quick';
+    let draftReceiptUri = null;
+    let dailyChart = null;
+    let monthlyChart = null;
+    let calcExpr = '0';
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch {}
+      return createEmptyState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {}
+    }
+
+    // ==================== INTEGER POISHA ENGINE ====================
+    function toPoisha(val) {
+      const n = typeof val === 'number' ? val : parseFloat(String(val).replace(/,/g, ''));
+      if (!Number.isFinite(n)) return 0;
+      return Math.round(n * 100);
+    }
+
+    function formatMoney(poisha, showSign = false) {
+      const sym = CURRENCY_SYMBOLS[state.settings.currency] || '৳';
+      const rounded = Math.round(poisha);
+      const abs = Math.abs(rounded);
+      const whole = Math.floor(abs / 100).toLocaleString('en-US');
+      const frac = String(abs % 100).padStart(2, '0');
+      const sign = rounded < 0 ? '-' : (showSign && rounded > 0 ? '+' : '');
+      return `${sign}${sym}${whole}.${frac}`;
+    }
+
+    function divideEqually(totalPoisha, count) {
+      const base = Math.trunc(totalPoisha / count);
+      const rem = totalPoisha - base * count;
+      const arr = new Array(count).fill(base);
+      for (let i = 0; i < Math.abs(rem); i++) arr[i] += rem >= 0 ? 1 : -1;
+      return arr;
+    }
+
+    function isActiveOnDate(member, dateStr) {
+      if (dateStr < member.joinDate) return false;
+      if (member.leaveDate && dateStr > member.leaveDate) return false;
+      return true;
+    }
+
+    function isActiveInMonth(member, mk) {
+      const [y, m] = mk.split('-').map(Number);
+      const lastDay = new Date(y, m, 0).getDate();
+      const start = `${mk}-01`, end = `${mk}-${String(lastDay).padStart(2, '0')}`;
+      return member.joinDate <= end && (!member.leaveDate || member.leaveDate >= start);
+    }
+
+    function calculateMonthlySummary(mk) {
+      const monthExp = state.expenses.filter(e => e.expenseDate.slice(0, 7) === mk);
+      const monthPay = state.payments.filter(p => p.paymentDate.slice(0, 7) === mk);
+      const ordered = [...state.members].sort((a, b) => a.joinDate.localeCompare(b.joinDate) || a.id.localeCompare(b.id));
+
+      const paid = new Map(), share = new Map(), pMade = new Map(), pRecv = new Map(), involved = new Set();
+      ordered.forEach(m => {
+        paid.set(m.id, 0); share.set(m.id, 0); pMade.set(m.id, 0); pRecv.set(m.id, 0);
+        if (isActiveInMonth(m, mk)) involved.add(m.id);
+      });
+
+      let totalPoisha = 0;
+      monthExp.forEach(e => {
+        totalPoisha += e.totalAmountPoisha;
+        paid.set(e.payerMemberId, (paid.get(e.payerMemberId) || 0) + e.totalAmountPoisha);
+        involved.add(e.payerMemberId);
+
+        let act = ordered.filter(m => isActiveOnDate(m, e.expenseDate));
+        if (act.length === 0) {
+          const p = ordered.find(m => m.id === e.payerMemberId);
+          if (p) act = [p];
+        }
+        if (act.length > 0) {
+          const shares = divideEqually(e.totalAmountPoisha, act.length);
+          act.forEach((m, i) => {
+            share.set(m.id, (share.get(m.id) || 0) + shares[i]);
+            involved.add(m.id);
+          });
+        }
+      });
+
+      monthPay.forEach(p => {
+        pMade.set(p.payerMemberId, (pMade.get(p.payerMemberId) || 0) + p.amountPoisha);
+        pRecv.set(p.receiverMemberId, (pRecv.get(p.receiverMemberId) || 0) + p.amountPoisha);
+        involved.add(p.payerMemberId); involved.add(p.receiverMemberId);
+      });
+
+      const balances = [];
+      ordered.forEach(m => {
+        if (!involved.has(m.id)) return;
+        const pAmt = paid.get(m.id) || 0, sAmt = share.get(m.id) || 0;
+        const mAmt = pMade.get(m.id) || 0, rAmt = pRecv.get(m.id) || 0;
+        balances.push({
+          memberId: m.id, fullName: m.fullName, nickname: m.nickname || m.fullName,
+          isActiveInMonth: isActiveInMonth(m, mk),
+          paidPoisha: pAmt, sharePoisha: sAmt, paymentsMadePoisha: mAmt, paymentsReceivedPoisha: rAmt,
+          netBalancePoisha: (pAmt - sAmt) + mAmt - rAmt
+        });
+      });
+      balances.sort((a, b) => b.paidPoisha - a.paidPoisha || a.fullName.localeCompare(b.fullName));
+
+      // Greedy min-cash-flow settlement
+      const creditors = balances.filter(b => b.netBalancePoisha > 0).map(b => ({ id: b.memberId, name: b.nickname, amt: b.netBalancePoisha })).sort((a, b) => b.amt - a.amt);
+      const debtors = balances.filter(b => b.netBalancePoisha < 0).map(b => ({ id: b.memberId, name: b.nickname, amt: -b.netBalancePoisha })).sort((a, b) => b.amt - a.amt);
+      const settlements = [];
+      let i = 0, j = 0;
+      while (i < debtors.length && j < creditors.length) {
+        const t = Math.min(debtors[i].amt, creditors[j].amt);
+        if (t > 0) settlements.push({ fromId: debtors[i].id, fromName: debtors[i].name, toId: creditors[j].id, toName: creditors[j].name, amountPoisha: t });
+        debtors[i].amt -= t; creditors[j].amt -= t;
+        if (debtors[i].amt === 0) i++;
+        if (creditors[j].amt === 0) j++;
+      }
+
+      const activeCount = balances.filter(b => b.isActiveInMonth).length;
+      const outstanding = settlements.reduce((s, x) => s + x.amountPoisha, 0);
+      return {
+        monthKey: mk, totalPoisha, activeCount,
+        avgSharePoisha: activeCount ? Math.round(totalPoisha / activeCount) : 0,
+        highestSpender: balances.length && balances[0].paidPoisha > 0 ? balances[0] : null,
+        balances, settlements, outstandingPoisha: outstanding, isSettled: outstanding === 0,
+        monthExp, monthPay
+      };
+    }
+
+    // ==================== UI HELPERS ====================
+    function showToast(msg) {
+      const el = document.getElementById('toastEl');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function openConfirm(title, msg, onOk) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = msg;
+      const modal = document.getElementById('confirmModal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+      const okBtn = document.getElementById('btnConfirmOk');
+      const cancelBtn = document.getElementById('btnConfirmCancel');
+      const close = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
+      okBtn.onclick = () => { close(); onOk(); };
+      cancelBtn.onclick = close;
+    }
+
+    function formatMonthName(mk) {
+      const [y, m] = mk.split('-').map(Number);
+      return new Date(y, m - 1, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' });
+    }
+
+    function isMonthClosed(mk) {
+      return state.closedMonths.includes(mk);
+    }
+
+    function applyI18nAndTheme() {
+      document.documentElement.classList.toggle('dark', Boolean(state.settings.dark));
+      const dict = I18N[state.settings.language] || I18N.en;
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const k = el.getAttribute('data-i18n');
+        if (dict[k]) el.textContent = dict[k];
+      });
+      document.getElementById('btnLangToggle').textContent = state.settings.language === 'en' ? 'বাংলা' : 'EN';
+    }
+
+    // ==================== RENDERING ====================
+    function renderAll() {
+      applyI18nAndTheme();
+      const closed = isMonthClosed(selectedMonthKey);
+      document.getElementById('monthLabel').textContent = formatMonthName(selectedMonthKey);
+      document.getElementById('monthClosedBadge').classList.toggle('hidden', !closed);
+      document.getElementById('closedBanner').classList.toggle('hidden', !closed);
+
+      const summary = calculateMonthlySummary(selectedMonthKey);
+      renderDashboard(summary);
+      renderExpenses(summary);
+      renderMembers();
+      renderCalendar(summary);
+      renderReports(summary);
+      renderSettings();
+      lucide.createIcons();
+    }
+
+    function renderDashboard(summary) {
+      document.getElementById('kpiTotalExpense').textContent = formatMoney(summary.totalPoisha);
+      document.getElementById('kpiActiveMembers').textContent = String(summary.activeCount);
+      document.getElementById('kpiAvgShare').textContent = formatMoney(summary.avgSharePoisha);
+      document.getElementById('kpiHighestSpender').textContent = summary.highestSpender ? summary.highestSpender.nickname : '—';
+      const badge = document.getElementById('kpiStatusBadge');
+      badge.textContent = summary.isSettled ? 'All Settled' : 'Outstanding';
+      badge.className = `px-3 py-1 rounded-full text-xs font-bold text-white ${summary.isSettled ? 'bg-emerald-600' : 'bg-amber-500'}`;
+
+      const balEl = document.getElementById('dashBalancesList');
+      balEl.innerHTML = state.members.length === 0
+        ? '<div class="py-4 text-center space-y-2"><p class="text-xs text-slate-400">No mess members added yet. Add your members to begin tracking.</p><button id="btnDashAddFirstMember" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">+ Add First Member</button></div>'
+        : summary.balances.length === 0
+        ? '<p class="text-xs text-slate-400 py-4">No expenses recorded for this month yet.</p>'
+        : summary.balances.map((b, i) => {
+            const cls = b.netBalancePoisha > 0 ? 'text-emerald-600' : b.netBalancePoisha < 0 ? 'text-red-500' : 'text-slate-400';
+            const lbl = b.netBalancePoisha > 0 ? 'Receives' : b.netBalancePoisha < 0 ? 'Owes' : 'Settled';
+            return `<div class="py-2.5 flex items-center justify-between">
+              <div>
+                <p class="font-bold text-sm">${b.fullName} ${i === 0 && b.paidPoisha > 0 ? '👑' : ''}</p>
+                <p class="text-xs text-slate-400">Paid: ${formatMoney(b.paidPoisha)} • Share: ${formatMoney(b.sharePoisha)}</p>
+              </div>
+              <div class="text-right">
+                <p class="font-extrabold text-sm ${cls}">${formatMoney(b.netBalancePoisha, true)}</p>
+                <p class="text-[11px] ${cls}">${lbl}</p>
+              </div>
+            </div>`;
+          }).join('');
+
+      const firstMemBtn = document.getElementById('btnDashAddFirstMember');
+      if (firstMemBtn) firstMemBtn.addEventListener('click', () => openMemberModal());
+
+      const setEl = document.getElementById('dashSettlementList');
+      setEl.innerHTML = summary.settlements.length === 0
+        ? '<p class="text-xs font-semibold text-emerald-600 py-3">All balances are settled.</p>'
+        : summary.settlements.map(s => `
+          <div class="p-3 rounded-xl flex items-center justify-between" style="background-color: var(--green-soft);">
+            <div>
+              <p class="text-sm"><strong>${s.fromName}</strong> → <strong>${s.toName}</strong></p>
+              <p class="text-sm font-extrabold text-emerald-600">${formatMoney(s.amountPoisha)}</p>
+            </div>
+            <button data-settle-from="${s.fromId}" data-settle-to="${s.toId}" data-settle-amt="${(s.amountPoisha/100).toFixed(2)}"
+              class="btn-settle-quick px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">Settle</button>
+          </div>
+        `).join('');
+
+      setEl.querySelectorAll('.btn-settle-quick').forEach(btn => {
+        btn.addEventListener('click', () => {
+          openPaymentModal(btn.dataset.settleFrom, btn.dataset.settleTo, btn.dataset.settleAmt);
+        });
+      });
+
+      const memMap = new Map(state.members.map(m => [m.id, m.nickname || m.fullName]));
+      const recEl = document.getElementById('dashRecentList');
+      const recent = [...summary.monthExp].sort((a, b) => b.expenseDate.localeCompare(a.expenseDate)).slice(0, 5);
+      recEl.innerHTML = recent.length === 0
+        ? '<p class="text-xs text-slate-400 py-3">No expenses recorded this month.</p>'
+        : recent.map(e => `
+          <div class="py-2.5 flex items-center justify-between cursor-pointer hover:opacity-80" data-edit-exp="${e.id}">
+            <div>
+              <p class="font-semibold text-sm">${e.description || e.shopName || 'Market Expense'}</p>
+              <p class="text-xs text-slate-400">${e.expenseDate} • ${memMap.get(e.payerMemberId) || 'Unknown'}</p>
+            </div>
+            <p class="font-extrabold text-sm">${formatMoney(e.totalAmountPoisha)}</p>
+          </div>
+        `).join('');
+      recEl.querySelectorAll('[data-edit-exp]').forEach(el => el.addEventListener('click', () => openExpenseModal(el.dataset.editExp)));
+
+      renderCharts(summary);
+    }
+
+    function renderCharts(summary) {
+      const byDay = new Map();
+      summary.monthExp.forEach(e => byDay.set(e.expenseDate, (byDay.get(e.expenseDate) || 0) + e.totalAmountPoisha));
+      const days = Array.from(byDay.keys()).sort();
+      const dayVals = days.map(d => byDay.get(d) / 100);
+
+      if (dailyChart) dailyChart.destroy();
+      dailyChart = new Chart(document.getElementById('dailyChartCanvas'), {
+        type: 'bar',
+        data: {
+          labels: days.map(d => d.slice(8, 10)),
+          datasets: [{ label: 'Daily Expense', data: dayVals, backgroundColor: '#16A34A', borderRadius: 6 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+      });
+
+      const [y, m] = selectedMonthKey.split('-').map(Number);
+      const mLabels = [], mVals = [];
+      for (let off = 5; off >= 0; off--) {
+        const dt = new Date(y, m - 1 - off, 1);
+        const mk = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+        mLabels.push(mk);
+        mVals.push(state.expenses.filter(e => e.expenseDate.slice(0, 7) === mk).reduce((s, e) => s + e.totalAmountPoisha, 0) / 100);
+      }
+
+      if (monthlyChart) monthlyChart.destroy();
+      monthlyChart = new Chart(document.getElementById('monthlyChartCanvas'), {
+        type: 'bar',
+        data: {
+          labels: mLabels,
+          datasets: [{ label: 'Monthly Total', data: mVals, backgroundColor: '#1E3A5F', borderRadius: 6 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+      });
+    }
+
+    function renderExpenses(summary) {
+      const memFilter = document.getElementById('expMemberFilter');
+      const prevVal = memFilter.value || 'ALL';
+      memFilter.innerHTML = `<option value="ALL">All Members</option>` +
+        state.members.map(m => `<option value="${m.id}">${m.nickname || m.fullName}</option>`).join('');
+      memFilter.value = prevVal;
+
+      const q = document.getElementById('expSearchInput').value.trim().toLowerCase();
+      const df = document.getElementById('expDateFilter').value;
+      const memMap = new Map(state.members.map(m => [m.id, m.nickname || m.fullName]));
+
+      const list = summary.monthExp.filter(e => {
+        if (prevVal !== 'ALL' && e.payerMemberId !== prevVal) return false;
+        if (df && e.expenseDate !== df) return false;
+        if (q) {
+          const text = `${e.description || ''} ${e.shopName || ''} ${e.notes || ''} ${memMap.get(e.payerMemberId) || ''}`.toLowerCase();
+          if (!text.includes(q)) return false;
+        }
+        return true;
+      }).sort((a, b) => b.expenseDate.localeCompare(a.expenseDate));
+
+      const container = document.getElementById('expensesListContainer');
+      container.innerHTML = list.length === 0
+        ? '<div class="card p-8 text-center text-sm text-slate-400">No matching expenses found.</div>'
+        : list.map(e => `
+          <div class="card p-3.5 flex items-center justify-between gap-3">
+            <div class="min-w-0 flex-1 cursor-pointer" data-edit-exp="${e.id}">
+              <p class="font-bold text-sm truncate">${e.description || e.shopName || 'Market Expense'}</p>
+              <p class="text-xs text-slate-400 mt-0.5">${e.expenseDate} • ${memMap.get(e.payerMemberId) || 'Unknown'} ${e.items?.length ? `• ${e.items.length} items` : ''} ${e.receiptUri ? '• 📎 Receipt' : ''}</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="font-extrabold text-sm">${formatMoney(e.totalAmountPoisha)}</span>
+              <button class="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg" data-del-exp="${e.id}" title="Delete">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        `).join('');
+
+      container.querySelectorAll('[data-edit-exp]').forEach(el => el.addEventListener('click', () => openExpenseModal(el.dataset.editExp)));
+      container.querySelectorAll('[data-del-exp]').forEach(el => el.addEventListener('click', () => {
+        if (isMonthClosed(selectedMonthKey)) return showToast('Month is closed.');
+        openConfirm('Delete Expense?', 'Balances will recalculate automatically.', () => {
+          state.expenses = state.expenses.filter(x => x.id !== el.dataset.delExp);
+          saveState(); renderAll(); showToast('Expense deleted');
+        });
+      }));
+    }
+
+    function renderMembers() {
+      const container = document.getElementById('membersListContainer');
+      container.innerHTML = state.members.length === 0
+        ? '<div class="card p-8 text-center text-sm text-slate-400 col-span-full">No mess members yet. Click <strong>Add Member</strong> above to add your first member.</div>'
+        : state.members.map(m => `
+        <div class="card p-4 flex items-center justify-between gap-3 ${m.isActive ? '' : 'opacity-65'}">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-full text-white font-bold flex items-center justify-center shrink-0" style="background-color: #0F1E36;">
+              ${(m.nickname || m.fullName).slice(0, 2).toUpperCase()}
+            </div>
+            <div class="min-w-0">
+              <p class="font-bold text-sm truncate">${m.fullName}</p>
+              <p class="text-xs text-slate-400 truncate">@${m.nickname || m.fullName} • Joined ${m.joinDate}${m.leaveDate ? ` • Left ${m.leaveDate}` : ''}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button class="px-2.5 py-1 rounded-lg border text-xs font-semibold" data-edit-mem="${m.id}">Edit</button>
+            <button class="px-2.5 py-1 rounded-lg border text-xs font-semibold" data-arch-mem="${m.id}">${m.isActive ? 'Archive' : 'Restore'}</button>
+          </div>
+        </div>
+      `).join('');
+
+      container.querySelectorAll('[data-edit-mem]').forEach(b => b.addEventListener('click', () => openMemberModal(b.dataset.editMem)));
+      container.querySelectorAll('[data-arch-mem]').forEach(b => b.addEventListener('click', () => {
+        const mem = state.members.find(x => x.id === b.dataset.archMem);
+        if (!mem) return;
+        mem.isActive = !mem.isActive;
+        mem.leaveDate = mem.isActive ? null : new Date().toISOString().slice(0, 10);
+        saveState(); renderAll();
+      }));
+    }
+
+    function renderCalendar(summary) {
+      const [y, m] = selectedMonthKey.split('-').map(Number);
+      const firstDay = new Date(y, m - 1, 1).getDay();
+      const daysCount = new Date(y, m, 0).getDate();
+      const memMap = new Map(state.members.map(x => [x.id, x.nickname || x.fullName]));
+
+      const byDay = new Map();
+      summary.monthExp.forEach(e => {
+        const entry = byDay.get(e.expenseDate) || { total: 0, buyers: new Set() };
+        entry.total += e.totalAmountPoisha;
+        entry.buyers.add(memMap.get(e.payerMemberId) || '');
+        byDay.set(e.expenseDate, entry);
+      });
+
+      if (!selectedCalDate.startsWith(selectedMonthKey)) selectedCalDate = `${selectedMonthKey}-01`;
+
+      let html = '';
+      for (let i = 0; i < firstDay; i++) html += `<div></div>`;
+      for (let d = 1; d <= daysCount; d++) {
+        const ds = `${selectedMonthKey}-${String(d).padStart(2, '0')}`;
+        const info = byDay.get(ds);
+        const sel = ds === selectedCalDate;
+        html += `<button data-cal-date="${ds}" class="p-1.5 rounded-xl border text-center min-h-[54px] flex flex-col items-center justify-center transition ${
+          sel ? 'bg-[#0F1E36] text-white border-[#0F1E36]' : info ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700' : 'border-slate-200 dark:border-slate-700'
+        }">
+          <span class="text-xs font-bold">${d}</span>
+          ${info ? `<span class="text-[10px] font-bold ${sel ? 'text-emerald-300' : 'text-emerald-600'}">${formatMoney(info.total)}</span>` : ''}
+        </button>`;
+      }
+      const grid = document.getElementById('calendarGrid');
+      grid.innerHTML = html;
+      grid.querySelectorAll('[data-cal-date]').forEach(b => b.addEventListener('click', () => {
+        selectedCalDate = b.dataset.calDate; renderCalendar(summary);
+      }));
+
+      document.getElementById('calSelectedTitle').textContent = `Expenses on ${selectedCalDate}`;
+      const dayInfo = byDay.get(selectedCalDate);
+      document.getElementById('calSelectedMeta').textContent = dayInfo ? `Total: ${formatMoney(dayInfo.total)} • Buyers: ${Array.from(dayInfo.buyers).join(', ')}` : 'No expenses recorded';
+      const dayList = summary.monthExp.filter(e => e.expenseDate === selectedCalDate);
+      document.getElementById('calDayExpensesList').innerHTML = dayList.length === 0
+        ? '<p class="text-xs text-slate-400 py-3">No expenses on this date.</p>'
+        : dayList.map(e => `<div class="py-2 flex justify-between text-sm"><span>${e.description || e.shopName || 'Market'} (${memMap.get(e.payerMemberId)})</span><strong>${formatMoney(e.totalAmountPoisha)}</strong></div>`).join('');
+    }
+
+    function renderReports(summary) {
+      const closed = isMonthClosed(selectedMonthKey);
+      document.getElementById('reportStatusChip').textContent = closed ? 'CLOSED' : 'OPEN';
+      document.getElementById('closeReopenLabel').textContent = closed ? 'Reopen Month' : 'Close Month';
+      document.getElementById('repMonthSubtitle').textContent = formatMonthName(selectedMonthKey);
+      document.getElementById('repTotalAmt').textContent = formatMoney(summary.totalPoisha);
+
+      document.getElementById('repMemberTable').innerHTML = summary.balances.map(b => `
+        <tr>
+          <td class="py-2 font-semibold">${b.fullName}</td>
+          <td class="py-2 text-right">${formatMoney(b.paidPoisha)}</td>
+          <td class="py-2 text-right">${formatMoney(b.sharePoisha)}</td>
+          <td class="py-2 text-right">${formatMoney(b.paymentsMadePoisha)}</td>
+          <td class="py-2 text-right font-bold ${b.netBalancePoisha > 0 ? 'text-emerald-600' : b.netBalancePoisha < 0 ? 'text-red-500' : ''}">${formatMoney(b.netBalancePoisha, true)}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('repSettlements').innerHTML = summary.settlements.length === 0
+        ? '<p class="text-xs text-emerald-600 font-semibold">All settled.</p>'
+        : summary.settlements.map(s => `<div class="p-2.5 rounded-lg flex justify-between text-sm" style="background: var(--green-soft);"><span><strong>${s.fromName}</strong> pays <strong>${s.toName}</strong></span><strong class="text-emerald-600">${formatMoney(s.amountPoisha)}</strong></div>`).join('');
+
+      const memMap = new Map(state.members.map(m => [m.id, m.nickname || m.fullName]));
+      document.getElementById('repPayments').innerHTML = summary.monthPay.length === 0
+        ? '<p class="text-xs text-slate-400 py-2">No payments recorded this month.</p>'
+        : summary.monthPay.map(p => `<div class="py-2 flex justify-between text-sm"><span>${p.paymentDate} • ${memMap.get(p.payerMemberId)} → ${memMap.get(p.receiverMemberId)} (${p.paymentMethod})</span><strong class="text-emerald-600">${formatMoney(p.amountPoisha)}</strong></div>`).join('');
+    }
+
+    function renderSettings() {
+      document.getElementById('setCurrency').value = state.settings.currency;
+      document.getElementById('setOwnerName').value = state.settings.ownerName;
+      document.getElementById('lastBackupLabel').textContent = state.settings.lastBackupAt ? state.settings.lastBackupAt.slice(0, 19).replace('T', ' ') : 'Never';
+      document.getElementById('btnTogglePin').textContent = state.settings.pin ? 'Disable PIN' : 'Enable PIN';
+    }
+
+    // ==================== MODALS & ACTIONS ====================
+    function openExpenseModal(expId = null, presetDate = null) {
+      if (isMonthClosed(selectedMonthKey)) return showToast('Month is closed. Reopen in Reports to edit.');
+      if (state.members.length === 0) return showToast('Add a member first.');
+      editingExpenseId = expId;
+      const existing = expId ? state.expenses.find(e => e.id === expId) : null;
+      document.getElementById('expModalTitle').textContent = existing ? 'Edit Expense' : 'Add Expense';
+
+      const sel = document.getElementById('expFormMember');
+      sel.innerHTML = state.members.map(m => `<option value="${m.id}">${m.fullName}</option>`).join('');
+      sel.value = existing ? existing.payerMemberId : state.members[0].id;
+
+      document.getElementById('expFormDate').value = existing ? existing.expenseDate : (presetDate || new Date().toISOString().slice(0, 10));
+      document.getElementById('expFormAmount').value = existing ? (existing.totalAmountPoisha / 100).toFixed(2) : '';
+      document.getElementById('expFormDesc').value = existing?.description || '';
+      document.getElementById('expFormShop').value = existing?.shopName || '';
+      document.getElementById('expFormNotes').value = existing?.notes || '';
+      draftReceiptUri = existing?.receiptUri || null;
+      const prevImg = document.getElementById('expReceiptPreview');
+      if (draftReceiptUri) { prevImg.src = draftReceiptUri; prevImg.classList.remove('hidden'); } else { prevImg.classList.add('hidden'); }
+
+      setEntryMode(existing?.items?.length ? 'detailed' : 'quick');
+      document.getElementById('itemRowsContainer').innerHTML = '';
+      if (existing?.items?.length) {
+        existing.items.forEach(it => addItemRow(it.itemName, it.quantity, it.unit, (it.unitPricePoisha / 100).toFixed(2)));
+      } else {
+        addItemRow();
+      }
+      recalcItemsTotal();
+
+      const modal = document.getElementById('expenseModal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+
+    function setEntryMode(mode) {
+      entryMode = mode;
+      document.getElementById('tabModeQuick').className = `flex-1 py-1.5 rounded-lg text-xs font-bold ${mode === 'quick' ? 'bg-emerald-600 text-white' : ''}`;
+      document.getElementById('tabModeDetailed').className = `flex-1 py-1.5 rounded-lg text-xs font-bold ${mode === 'detailed' ? 'bg-emerald-600 text-white' : ''}`;
+      document.getElementById('quickAmountWrap').classList.toggle('hidden', mode !== 'quick');
+      document.getElementById('detailedItemsWrap').classList.toggle('hidden', mode !== 'detailed');
+    }
+
+    function addItemRow(name = '', qty = 1, unit = 'kg', price = '') {
+      const row = document.createElement('div');
+      row.className = 'grid grid-cols-12 gap-1.5 items-center item-row';
+      row.innerHTML = `
+        <input type="text" placeholder="Item" value="${name}" class="input-field col-span-5 text-xs py-1.5 it-name" />
+        <input type="number" step="0.1" placeholder="Qty" value="${qty}" class="input-field col-span-2 text-xs py-1.5 it-qty" />
+        <input type="text" placeholder="Unit" value="${unit}" class="input-field col-span-2 text-xs py-1.5 it-unit" />
+        <input type="number" step="0.01" placeholder="Price" value="${price}" class="input-field col-span-3 text-xs py-1.5 it-price" />
+      `;
+      row.querySelectorAll('input').forEach(inp => inp.addEventListener('input', recalcItemsTotal));
+      document.getElementById('itemRowsContainer').appendChild(row);
+    }
+
+    function recalcItemsTotal() {
+      let sum = 0;
+      document.querySelectorAll('#itemRowsContainer .item-row').forEach(r => {
+        const q = parseFloat(r.querySelector('.it-qty').value) || 0;
+        const p = toPoisha(r.querySelector('.it-price').value);
+        sum += Math.round(q * p);
+      });
+      document.getElementById('itemsCalcTotal').textContent = formatMoney(sum);
+      return sum;
+    }
+
+    function openMemberModal(memId = null) {
+      editingMemberId = memId;
+      const m = memId ? state.members.find(x => x.id === memId) : null;
+      document.getElementById('memModalTitle').textContent = m ? 'Edit Member' : 'Add Member';
+      document.getElementById('memFormName').value = m?.fullName || '';
+      document.getElementById('memFormNick').value = m?.nickname || '';
+      document.getElementById('memFormPhone').value = m?.phone || '';
+      document.getElementById('memFormJoin').value = m?.joinDate || new Date().toISOString().slice(0, 10);
+      document.getElementById('memFormLeave').value = m?.leaveDate || '';
+      document.getElementById('memFormNotes').value = m?.notes || '';
+      const modal = document.getElementById('memberModal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+
+    function openPaymentModal(payerId = null, recvId = null, amt = '') {
+      if (isMonthClosed(selectedMonthKey)) return showToast('Month is closed.');
+      if (state.members.length < 2) return showToast('Need at least 2 members.');
+      const opts = state.members.map(m => `<option value="${m.id}">${m.fullName}</option>`).join('');
+      const pSel = document.getElementById('payFormPayer');
+      const rSel = document.getElementById('payFormReceiver');
+      pSel.innerHTML = opts; rSel.innerHTML = opts;
+      pSel.value = payerId || state.members[0].id;
+      rSel.value = recvId || state.members[1].id;
+      document.getElementById('payFormAmount').value = amt;
+      document.getElementById('payFormDate').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('payFormNotes').value = '';
+      const modal = document.getElementById('paymentModal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+
+    // ==================== CALCULATOR ====================
+    function initCalculator() {
+      const keys = ['C','⌫','/','*','7','8','9','-','4','5','6','+','1','2','3','=','0','.','00','='];
+      const pad = document.getElementById('calcKeypad');
+      pad.innerHTML = keys.map(k => `<button class="py-2.5 rounded-xl font-bold text-sm border ${k === '=' ? 'bg-emerald-600 text-white' : ''}" data-ck="${k}">${k}</button>`).join('');
+      pad.querySelectorAll('[data-ck]').forEach(b => b.addEventListener('click', () => {
+        const k = b.dataset.ck;
+        if (k === 'C') calcExpr = '0';
+        else if (k === '⌫') calcExpr = calcExpr.length <= 1 ? '0' : calcExpr.slice(0, -1);
+        else if (k === '=') {
+          try {
+            if (!/^[0-9+\-*/.\s]+$/.test(calcExpr)) throw 0;
+            const res = Math.round(Function(`"use strict"; return (${calcExpr})`)() * 100) / 100;
+            document.getElementById('calcHistoryLine').textContent = `${calcExpr} = ${res}`;
+            calcExpr = String(res);
+          } catch { calcExpr = 'Error'; }
+        } else {
+          calcExpr = (calcExpr === '0' || calcExpr === 'Error') ? k : calcExpr + k;
+        }
+        document.getElementById('calcDisplay').textContent = calcExpr;
+      }));
+    }
+
+    // ==================== EVENT WIRING ====================
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentTab = btn.dataset.tab;
+        document.querySelectorAll('.nav-tab').forEach(b => {
+          const active = b.dataset.tab === currentTab;
+          b.classList.toggle('border-emerald-400', active);
+          b.classList.toggle('border-transparent', !active);
+          b.classList.toggle('text-white', active);
+          b.classList.toggle('text-slate-300', !active);
+        });
+        document.querySelectorAll('.tab-view').forEach(v => v.classList.toggle('hidden', v.id !== `view-${currentTab}`));
+        document.getElementById('monthBarWrap').classList.toggle('hidden', currentTab === 'members' || currentTab === 'settings');
+      });
+    });
+
+    document.getElementById('btnPrevMonth').addEventListener('click', () => {
+      const [y, m] = selectedMonthKey.split('-').map(Number);
+      const d = new Date(y, m - 2, 1);
+      selectedMonthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      renderAll();
+    });
+    document.getElementById('btnNextMonth').addEventListener('click', () => {
+      const [y, m] = selectedMonthKey.split('-').map(Number);
+      const d = new Date(y, m, 1);
+      selectedMonthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      renderAll();
+    });
+
+    document.getElementById('btnLangToggle').addEventListener('click', () => {
+      state.settings.language = state.settings.language === 'en' ? 'bn' : 'en';
+      saveState(); renderAll();
+    });
+    document.getElementById('btnThemeToggle').addEventListener('click', () => {
+      state.settings.dark = !state.settings.dark;
+      saveState(); renderAll();
+    });
+
+    document.getElementById('fabAddExpense').addEventListener('click', () => openExpenseModal());
+    document.getElementById('btnCalAddExpense').addEventListener('click', () => openExpenseModal(null, selectedCalDate));
+    document.getElementById('btnCloseExpModal').addEventListener('click', () => document.getElementById('expenseModal').classList.add('hidden'));
+    document.getElementById('tabModeQuick').addEventListener('click', () => setEntryMode('quick'));
+    document.getElementById('tabModeDetailed').addEventListener('click', () => setEntryMode('detailed'));
+    document.getElementById('btnAddItemRow').addEventListener('click', () => addItemRow());
+    document.getElementById('expOverrideCheck').addEventListener('change', (e) => {
+      document.getElementById('expOverrideInput').classList.toggle('hidden', !e.target.checked);
+    });
+    document.getElementById('expFormReceipt').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        draftReceiptUri = reader.result;
+        const img = document.getElementById('expReceiptPreview');
+        img.src = draftReceiptUri; img.classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('btnSaveExpense').addEventListener('click', () => {
+      const date = document.getElementById('expFormDate').value;
+      const payerId = document.getElementById('expFormMember').value;
+      if (!date || !payerId) return showToast('Date and member are required.');
+      let totalPoisha = 0;
+      const items = [];
+      if (entryMode === 'detailed') {
+        document.querySelectorAll('#itemRowsContainer .item-row').forEach(r => {
+          const name = r.querySelector('.it-name').value.trim();
+          const qty = parseFloat(r.querySelector('.it-qty').value) || 0;
+          const unit = r.querySelector('.it-unit').value.trim() || 'pcs';
+          const up = toPoisha(r.querySelector('.it-price').value);
+          if (name) items.push({ itemName: name, quantity: qty, unit, unitPricePoisha: up, subtotalPoisha: Math.round(qty * up) });
+        });
+        totalPoisha = document.getElementById('expOverrideCheck').checked
+          ? toPoisha(document.getElementById('expOverrideInput').value)
+          : items.reduce((s, it) => s + it.subtotalPoisha, 0);
+      } else {
+        totalPoisha = toPoisha(document.getElementById('expFormAmount').value);
+      }
+      if (totalPoisha <= 0) return showToast('Amount must be greater than zero.');
+
+      const commit = () => {
+        const rec = {
+          id: editingExpenseId || `e_${Date.now()}`,
+          expenseDate: date, payerMemberId: payerId, totalAmountPoisha: totalPoisha,
+          isOverrideTotal: entryMode === 'detailed' && document.getElementById('expOverrideCheck').checked,
+          description: document.getElementById('expFormDesc').value.trim(),
+          shopName: document.getElementById('expFormShop').value.trim(),
+          receiptUri: draftReceiptUri,
+          notes: document.getElementById('expFormNotes').value.trim(),
+          enteredBy: state.settings.ownerName, items
+        };
+        if (editingExpenseId) {
+          const idx = state.expenses.findIndex(x => x.id === editingExpenseId);
+          if (idx >= 0) state.expenses[idx] = rec;
+        } else {
+          state.expenses.push(rec);
+        }
+        selectedMonthKey = date.slice(0, 7);
+        saveState();
+        document.getElementById('expenseModal').classList.add('hidden');
+        renderAll();
+        showToast('Expense saved');
+      };
+
+      const dup = state.expenses.some(e => e.id !== editingExpenseId && e.expenseDate === date && e.payerMemberId === payerId && e.totalAmountPoisha === totalPoisha);
+      if (dup) openConfirm('Possible Duplicate', 'An expense with the same date, member, and amount exists. Save anyway?', commit);
+      else commit();
+    });
+
+    document.getElementById('btnAddMember').addEventListener('click', () => openMemberModal());
+    document.getElementById('btnCloseMemModal').addEventListener('click', () => document.getElementById('memberModal').classList.add('hidden'));
+    document.getElementById('btnSaveMember').addEventListener('click', () => {
+      const fullName = document.getElementById('memFormName').value.trim();
+      const joinDate = document.getElementById('memFormJoin').value;
+      const leaveDate = document.getElementById('memFormLeave').value || null;
+      if (!fullName || !joinDate) return showToast('Name and join date required.');
+      if (leaveDate && leaveDate < joinDate) return showToast('Leave date cannot be before join date.');
+
+      if (editingMemberId) {
+        const m = state.members.find(x => x.id === editingMemberId);
+        if (m) {
+          m.fullName = fullName;
+          m.nickname = document.getElementById('memFormNick').value.trim() || fullName.split(' ')[0];
+          m.phone = document.getElementById('memFormPhone').value.trim();
+          m.joinDate = joinDate; m.leaveDate = leaveDate;
+          m.notes = document.getElementById('memFormNotes').value.trim();
+        }
+      } else {
+        state.members.push({
+          id: `m_${Date.now()}`, fullName,
+          nickname: document.getElementById('memFormNick').value.trim() || fullName.split(' ')[0],
+          phone: document.getElementById('memFormPhone').value.trim(),
+          joinDate, leaveDate, isActive: true, notes: document.getElementById('memFormNotes').value.trim()
+        });
+      }
+      saveState(); document.getElementById('memberModal').classList.add('hidden'); renderAll(); showToast('Member saved');
+    });
+
+    document.getElementById('btnQuickPayment').addEventListener('click', () => openPaymentModal());
+    document.getElementById('btnClosePayModal').addEventListener('click', () => document.getElementById('paymentModal').classList.add('hidden'));
+    document.getElementById('btnSavePayment').addEventListener('click', () => {
+      const payerId = document.getElementById('payFormPayer').value;
+      const recvId = document.getElementById('payFormReceiver').value;
+      const amt = toPoisha(document.getElementById('payFormAmount').value);
+      const date = document.getElementById('payFormDate').value;
+      if (payerId === recvId) return showToast('Select two different members.');
+      if (amt <= 0 || !date) return showToast('Enter valid amount and date.');
+      state.payments.push({
+        id: `p_${Date.now()}`, payerMemberId: payerId, receiverMemberId: recvId,
+        amountPoisha: amt, paymentDate: date,
+        paymentMethod: document.getElementById('payFormMethod').value,
+        isAdvance: false, notes: document.getElementById('payFormNotes').value.trim()
+      });
+      saveState(); document.getElementById('paymentModal').classList.add('hidden'); renderAll(); showToast('Payment recorded');
+    });
+
+    // Filters & Nav shortcuts
+    ['expSearchInput', 'expMemberFilter', 'expDateFilter'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => renderExpenses(calculateMonthlySummary(selectedMonthKey)));
+    });
+    document.getElementById('btnClearFilters').addEventListener('click', () => {
+      document.getElementById('expSearchInput').value = '';
+      document.getElementById('expMemberFilter').value = 'ALL';
+      document.getElementById('expDateFilter').value = '';
+      renderExpenses(calculateMonthlySummary(selectedMonthKey));
+    });
+    document.getElementById('btnViewAllExpenses').addEventListener('click', () => document.querySelector('[data-tab="expenses"]').click());
+
+    // Reports & Exports
+    document.getElementById('btnExportPdf').addEventListener('click', () => window.print());
+    document.getElementById('btnExportExcel').addEventListener('click', () => {
+      const s = calculateMonthlySummary(selectedMonthKey);
+      const memMap = new Map(state.members.map(m => [m.id, m.fullName]));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+        ['MessMate Report', selectedMonthKey],
+        ['Total Expense', s.totalPoisha / 100],
+        ['Active Members', s.activeCount],
+        ['Outstanding', s.outstandingPoisha / 100]
+      ]), 'Monthly Summary');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+        ['Member', 'Paid', 'Share', 'Payments Made', 'Net Balance'],
+        ...s.balances.map(b => [b.fullName, b.paidPoisha/100, b.sharePoisha/100, b.paymentsMadePoisha/100, b.netBalancePoisha/100])
+      ]), 'Member-wise Expenses');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+        ['Date', 'Buyer', 'Amount', 'Description', 'Shop'],
+        ...s.monthExp.map(e => [e.expenseDate, memMap.get(e.payerMemberId), e.totalAmountPoisha/100, e.description||'', e.shopName||''])
+      ]), 'Daily Expenses');
+      const itemRows = [['Date', 'Item', 'Qty', 'Unit', 'Unit Price', 'Subtotal']];
+      s.monthExp.forEach(e => (e.items||[]).forEach(it => itemRows.push([e.expenseDate, it.itemName, it.quantity, it.unit, it.unitPricePoisha/100, it.subtotalPoisha/100])));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(itemRows), 'Item Details');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+        ['Date', 'Payer', 'Receiver', 'Amount', 'Method'],
+        ...s.monthPay.map(p => [p.paymentDate, memMap.get(p.payerMemberId), memMap.get(p.receiverMemberId), p.amountPoisha/100, p.paymentMethod])
+      ]), 'Payment History');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+        ['From', 'To', 'Amount'],
+        ...s.settlements.map(x => [x.fromName, x.toName, x.amountPoisha/100])
+      ]), 'Final Settlement');
+      XLSX.writeFile(wb, `MessMate_Report_${selectedMonthKey}.xlsx`);
+      showToast('Excel report downloaded');
+    });
+
+    function downloadJsonBackup() {
+      state.settings.lastBackupAt = new Date().toISOString();
+      saveState();
+      const blob = new Blob([JSON.stringify({ app: 'MessMate', version: 1, exportedAt: state.settings.lastBackupAt, data: state }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `messmate_backup_${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      renderSettings();
+      showToast('JSON backup exported');
+    }
+    document.getElementById('btnExportJsonRep').addEventListener('click', downloadJsonBackup);
+    document.getElementById('btnBackupJson').addEventListener('click', downloadJsonBackup);
+
+    document.getElementById('btnCloseReopenMonth').addEventListener('click', () => {
+      const closed = isMonthClosed(selectedMonthKey);
+      openConfirm(closed ? 'Reopen Month?' : 'Close Month?', closed ? 'Allow edits and recalculate?' : 'Lock edits for this month?', () => {
+        if (closed) state.closedMonths = state.closedMonths.filter(x => x !== selectedMonthKey);
+        else state.closedMonths.push(selectedMonthKey);
+        saveState(); renderAll();
+      });
+    });
+
+    // Settings & PIN
+    document.getElementById('setCurrency').addEventListener('change', (e) => { state.settings.currency = e.target.value; saveState(); renderAll(); });
+    document.getElementById('setOwnerName').addEventListener('change', (e) => { state.settings.ownerName = e.target.value.trim() || 'Owner'; saveState(); });
+    document.getElementById('btnTogglePin').addEventListener('click', () => {
+      if (state.settings.pin) {
+        state.settings.pin = null; saveState(); renderSettings(); showToast('PIN disabled');
+      } else {
+        document.getElementById('pinSetInput').value = '';
+        const m = document.getElementById('pinSetModal'); m.classList.remove('hidden'); m.classList.add('flex');
+      }
+    });
+    document.getElementById('btnPinSetCancel').addEventListener('click', () => document.getElementById('pinSetModal').classList.add('hidden'));
+    document.getElementById('btnPinSetSave').addEventListener('click', () => {
+      const pin = document.getElementById('pinSetInput').value;
+      if (!/^\d{4}$/.test(pin)) return showToast('Enter 4 digits');
+      state.settings.pin = pin; saveState();
+      document.getElementById('pinSetModal').classList.add('hidden');
+      renderSettings(); showToast('PIN lock enabled');
+    });
+    document.getElementById('pinUnlockInput').addEventListener('input', (e) => {
+      if (e.target.value.length === 4) {
+        if (e.target.value === state.settings.pin) {
+          document.getElementById('lockOverlay').classList.add('hidden');
+          e.target.value = '';
+        } else {
+          document.getElementById('pinErrorMsg').classList.remove('hidden');
+          e.target.value = '';
+        }
+      }
+    });
+
+    document.getElementById('inputRestoreJson').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (parsed.app !== 'MessMate' || !parsed.data) throw new Error('Invalid MessMate backup');
+          openConfirm('Restore Backup?', 'This replaces current data with the backup file.', () => {
+            state = parsed.data; saveState(); renderAll(); showToast('Backup restored');
+          });
+        } catch (err) {
+          showToast('Corrupted or invalid backup file');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+
+    document.getElementById('btnClearAllData').addEventListener('click', () => {
+      openConfirm('Clear All Data?', 'Permanently delete all members, expenses, and payments?', () => {
+        state.members = []; state.expenses = []; state.payments = []; state.closedMonths = [];
+        saveState(); renderAll(); showToast('All data cleared');
+      });
+    });
+
+    // Calculator Modal
+    function openCalcModal() {
+      const m = document.getElementById('calcModal'); m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    document.getElementById('btnCalcTop').addEventListener('click', openCalcModal);
+    document.getElementById('btnOpenCalcFromExp').addEventListener('click', openCalcModal);
+    document.getElementById('btnCloseCalcModal').addEventListener('click', () => document.getElementById('calcModal').classList.add('hidden'));
+    document.getElementById('btnUseCalcAmount').addEventListener('click', () => {
+      const val = parseFloat(calcExpr);
+      if (Number.isFinite(val)) {
+        document.getElementById('expFormAmount').value = val.toFixed(2);
+        document.getElementById('calcModal').classList.add('hidden');
+        if (document.getElementById('expenseModal').classList.contains('hidden')) openExpenseModal();
+      }
+    });
+
+    // Init
+    initCalculator();
+    if (state.settings.pin) {
+      const lo = document.getElementById('lockOverlay');
+      lo.classList.remove('hidden'); lo.classList.add('flex');
+    }
+    renderAll();
+  </script>
+</body>
+</html>
