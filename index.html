@@ -67,6 +67,19 @@
       border-color: var(--green);
       box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.2);
     }
+    select.input-field option {
+      background-color: var(--surface);
+      color: var(--text);
+    }
+    .dark .border:not([class*="border-emerald"]):not([class*="border-sky"]):not([class*="border-red"]):not([class*="border-amber"]):not([class*="border-slate"]),
+    .dark .border-t,
+    .dark .border-b {
+      border-color: var(--border);
+    }
+    .dark .text-emerald-600 { color: #34D399; }
+    .dark .text-amber-600 { color: #FBBF24; }
+    .dark .text-red-500 { color: #F87171; }
+    .dark .text-slate-500 { color: #CBD5E1; }
     @media print {
       .no-print { display: none !important; }
       body { background: #fff !important; color: #000 !important; }
@@ -306,7 +319,7 @@
           <input id="expSearchInput" type="text" class="input-field pl-9 text-sm" placeholder="Search description, shop, or notes..." />
           <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
         </div>
-        <select id="expMemberFilter" class="input-field sm:w-48 text-sm"></select>
+        <select id="expMemberFilter" data-picker-title="Filter by Member" class="input-field sm:w-48 text-sm"></select>
         <input id="expDateFilter" type="date" class="input-field sm:w-44 text-sm" />
         <button id="btnClearFilters" class="px-3 py-2 rounded-lg border text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="clear">Clear</button>
       </div>
@@ -436,8 +449,8 @@
             </select>
           </div>
           <div>
-            <label class="text-xs font-semibold text-slate-400" data-i18n="ownerName">App Owner Name</label>
-            <input id="setOwnerName" type="text" class="input-field mt-1 text-sm" />
+            <label class="text-xs font-semibold text-slate-400" data-i18n="ownerName">Mess / Manager Name (for Reports)</label>
+            <input id="setOwnerName" type="text" class="input-field mt-1 text-sm" placeholder="e.g. Dhaka Mess / Manager" />
           </div>
           <div class="flex items-center justify-between pt-2">
             <span class="text-sm font-semibold" data-i18n="pinLock">4-Digit PIN Lock</span>
@@ -446,29 +459,40 @@
         </div>
 
         <div class="card p-4 shadow-sm space-y-3">
-          <h3 class="font-bold text-sm" data-i18n="backupRestore">Backup & Restore</h3>
-          <p class="text-xs text-slate-400">Last Backup: <span id="lastBackupLabel">Never</span></p>
-          <div class="flex flex-col gap-2">
-            <button id="btnBackupJson" class="w-full py-2 rounded-xl text-white text-sm font-bold" style="background-color: #0F1E36;">
-              Export Full Backup (JSON)
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-sm" data-i18n="backupRestore">Backup & Restore</h3>
+            <span class="text-[11px] text-slate-400">Last: <span id="lastBackupLabel">Never</span></span>
+          </div>
+
+          <button id="btnShareSyncLink" class="w-full py-2.5 rounded-xl bg-sky-600 text-white text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm">
+            <i data-lucide="link" class="w-4 h-4"></i><span>Share 1-Tap Sync Link (WhatsApp)</span>
+          </button>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnBackupJson" class="py-2 px-3 rounded-xl text-white text-xs font-bold flex items-center justify-center gap-1.5" style="background-color: #0F1E36;">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i><span>Export JSON</span>
             </button>
-            <button id="btnShareSyncLink" class="w-full py-2 rounded-xl bg-sky-600 text-white text-sm font-bold flex items-center justify-center gap-1.5">
-              <i data-lucide="link" class="w-4 h-4"></i><span>Share 1-Tap Sync Link (WhatsApp)</span>
-            </button>
-            <button id="btnShareJsonBackup" class="w-full py-2 rounded-xl border border-sky-500 text-sky-600 dark:text-sky-400 text-xs font-bold flex items-center justify-center gap-1.5">
-              <i data-lucide="share-2" class="w-4 h-4"></i><span>Share Sync File (.txt)</span>
-            </button>
-            <label class="w-full py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold text-center cursor-pointer">
-              Restore / Sync from File (.json / .txt)
+            <label class="py-2 px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i><span>Restore / Sync</span>
               <input id="inputRestoreJson" type="file" accept=".json,.txt,application/json,text/plain" class="hidden" />
             </label>
-            <button id="btnPasteSyncText" class="w-full py-2 rounded-xl border text-xs font-bold">
-              Paste Sync Text from WhatsApp
-            </button>
-            <div class="pt-2">
-              <button id="btnSettingsShareApp" class="w-full py-2 rounded-xl border border-emerald-500 text-emerald-600 text-xs font-bold mb-2" data-i18n="shareAppBtn">Share App With Friends</button>
-              <button id="btnClearAllData" class="w-full py-2 rounded-xl border border-red-400 text-red-500 text-xs font-bold">Clear All Data</button>
+          </div>
+
+          <details class="text-xs">
+            <summary class="cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-medium select-none">More sync options (.txt / paste)</summary>
+            <div class="grid grid-cols-2 gap-2 mt-2">
+              <button id="btnShareJsonBackup" class="py-2 px-2 rounded-xl border border-sky-500 text-sky-600 dark:text-sky-400 text-xs font-bold flex items-center justify-center gap-1">
+                <i data-lucide="share-2" class="w-3.5 h-3.5"></i><span>Share .txt File</span>
+              </button>
+              <button id="btnPasteSyncText" class="py-2 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1">
+                <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i><span>Paste Sync Text</span>
+              </button>
             </div>
+          </details>
+
+          <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200 dark:border-slate-700">
+            <button id="btnSettingsShareApp" class="py-2 px-2 rounded-xl border border-emerald-500 text-emerald-600 text-xs font-bold" data-i18n="shareAppBtn">Share App</button>
+            <button id="btnClearAllData" class="py-2 px-2 rounded-xl border border-red-400 text-red-500 text-xs font-bold">Clear All Data</button>
           </div>
         </div>
       </div>
@@ -711,6 +735,17 @@
     </div>
   </div>
 
+  <!-- MODAL: CUSTOM APP PICKER -->
+  <div id="pickerModal" class="fixed inset-0 z-50 hidden bg-black/60 items-center justify-center p-4">
+    <div class="card w-full max-w-xs sm:max-w-sm p-4 shadow-2xl rounded-2xl space-y-2.5 max-h-[70vh] flex flex-col">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
+        <h3 id="pickerTitle" class="font-bold text-sm">Select Option</h3>
+        <button id="btnClosePicker" class="p-1 rounded-lg hover:bg-slate-200/50 dark:hover:bg-slate-700/50"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="pickerOptions" class="overflow-y-auto space-y-1.5 pr-1"></div>
+    </div>
+  </div>
+
   <!-- MODAL: IN-PAGE CONFIRMATION -->
   <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-black/60 items-center justify-center p-4">
     <div class="card w-full max-w-sm p-5 shadow-2xl">
@@ -806,7 +841,7 @@
         addExpense: 'Add Expense', addMember: 'Add Member', messMembers: 'Mess Members',
         monthlyReports: 'Monthly Reports', exportPdf: 'Print / PDF', exportExcel: 'Export Excel (.xlsx)',
         paymentHistory: 'Payment History', preferences: 'Preferences', currency: 'Currency',
-        ownerName: 'App Owner Name', pinLock: '4-Digit PIN Lock', backupRestore: 'Backup & Restore',
+        ownerName: 'Mess / Manager Name (for Reports)', pinLock: '4-Digit PIN Lock', backupRestore: 'Backup & Restore',
         clear: 'Clear', monthClosedBanner: 'This month is closed. Reopen it in Reports to make edits.',
         backupReminderText: 'Backup reminder: Save a JSON backup to protect your local data.',
         lockTitle: 'MessMate Locked', enterPin: 'Enter your 4-digit PIN',
@@ -847,7 +882,7 @@
         addExpense: 'খরচ যোগ করুন', addMember: 'সদস্য যোগ করুন', messMembers: 'মেস সদস্যবৃন্দ',
         monthlyReports: 'মাসিক রিপোর্ট', exportPdf: 'PDF / প্রিন্ট', exportExcel: 'Excel (.xlsx)',
         paymentHistory: 'পেমেন্ট ইতিহাস', preferences: 'পছন্দসমূহ', currency: 'মুদ্রা',
-        ownerName: 'মালিকের নাম', pinLock: '৪-সংখ্যার পিন লক', backupRestore: 'ব্যাকআপ ও রিস্টোর',
+        ownerName: 'মেস / ম্যানেজারের নাম (রিপোর্টের জন্য)', pinLock: '৪-সংখ্যার পিন লক', backupRestore: 'ব্যাকআপ ও রিস্টোর',
         clear: 'মুছুন', monthClosedBanner: 'এই মাসটি বন্ধ আছে। সম্পাদনার জন্য রিপোর্ট থেকে খুলুন।',
         backupReminderText: 'ব্যাকআপ রিমাইন্ডার: আপনার ডেটা নিরাপদ রাখতে একটি JSON ব্যাকআপ সেভ করুন।',
         lockTitle: 'মেসমেট লক করা আছে', enterPin: 'আপনার ৪-সংখ্যার পিন দিন',
@@ -923,6 +958,8 @@
       return Math.round(n * 100);
     }
 
+    const AED_SVG = '<svg viewBox="0 0 24 24" class="inline-block w-[0.92em] h-[0.92em] align-[-0.12em] mr-[0.15em]" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="AED"><path d="M7 4h6c4.5 0 7.5 3.4 7.5 8s-3 8-7.5 8H7V4z"/><line x1="3.5" y1="9.8" x2="15" y2="9.8"/><line x1="3.5" y1="14.2" x2="15" y2="14.2"/></svg>';
+
     function formatMoney(poisha, showSign = false) {
       const sym = CURRENCY_SYMBOLS[state.settings.currency] || '৳';
       const rounded = Math.round(poisha);
@@ -931,6 +968,18 @@
       const frac = String(abs % 100).padStart(2, '0');
       const sign = rounded < 0 ? '-' : (showSign && rounded > 0 ? '+' : '');
       return `${sign}${sym}${whole}.${frac}`;
+    }
+
+    function formatMoneyHtml(poisha, showSign = false) {
+      if (state.settings.currency === 'AED') {
+        const rounded = Math.round(poisha);
+        const abs = Math.abs(rounded);
+        const whole = Math.floor(abs / 100).toLocaleString('en-US');
+        const frac = String(abs % 100).padStart(2, '0');
+        const sign = rounded < 0 ? '-' : (showSign && rounded > 0 ? '+' : '');
+        return `${sign}${AED_SVG}${whole}.${frac}`;
+      }
+      return esc(formatMoney(poisha, showSign));
     }
 
     function divideEqually(totalPoisha, count) {
@@ -1205,13 +1254,14 @@
       const needsBackup = state.expenses.length >= 5 && (!state.settings.lastBackupAt || (Date.now() - new Date(state.settings.lastBackupAt).getTime()) > 7 * 86400000);
       document.getElementById('backupReminderBanner').classList.toggle('hidden', !needsBackup);
       lucide.createIcons();
+      syncSelectTriggers();
     }
 
     function renderDashboard(summary) {
       document.getElementById('onboardingGuideCard').classList.toggle('hidden', state.members.length > 0);
-      document.getElementById('kpiTotalExpense').textContent = formatMoney(summary.totalPoisha);
+      document.getElementById('kpiTotalExpense').innerHTML = formatMoneyHtml(summary.totalPoisha);
       document.getElementById('kpiActiveMembers').textContent = String(summary.activeCount);
-      document.getElementById('kpiAvgShare').textContent = formatMoney(summary.avgSharePoisha);
+      document.getElementById('kpiAvgShare').innerHTML = formatMoneyHtml(summary.avgSharePoisha);
       document.getElementById('kpiHighestSpender').textContent = summary.highestSpender ? summary.highestSpender.nickname : '—';
       const badge = document.getElementById('kpiStatusBadge');
       const tr = I18N[state.settings.language] || I18N.en;
@@ -1229,10 +1279,10 @@
             return `<div class="py-2.5 flex items-center justify-between">
               <div>
                 <p class="font-bold text-sm">${esc(b.fullName)} ${i === 0 && b.paidPoisha > 0 ? '👑' : ''}</p>
-                <p class="text-xs text-slate-400">${tr.paidLbl}: ${formatMoney(b.paidPoisha)} • ${tr.shareLbl}: ${formatMoney(b.sharePoisha)}</p>
+                <p class="text-xs text-slate-400">${tr.paidLbl}: ${formatMoneyHtml(b.paidPoisha)} • ${tr.shareLbl}: ${formatMoneyHtml(b.sharePoisha)}</p>
               </div>
               <div class="text-right">
-                <p class="font-extrabold text-sm ${cls}">${formatMoney(b.netBalancePoisha, true)}</p>
+                <p class="font-extrabold text-sm ${cls}">${formatMoneyHtml(b.netBalancePoisha, true)}</p>
                 <p class="text-[11px] ${cls}">${lbl}</p>
               </div>
             </div>`;
@@ -1248,7 +1298,7 @@
           <div class="p-3 rounded-xl flex items-center justify-between" style="background-color: var(--green-soft);">
             <div>
               <p class="text-sm"><strong>${esc(s.fromName)}</strong> → <strong>${esc(s.toName)}</strong></p>
-              <p class="text-sm font-extrabold text-emerald-600">${formatMoney(s.amountPoisha)}</p>
+              <p class="text-sm font-extrabold text-emerald-600">${formatMoneyHtml(s.amountPoisha)}</p>
             </div>
             <button data-settle-from="${esc(s.fromId)}" data-settle-to="${esc(s.toId)}" data-settle-amt="${(s.amountPoisha/100).toFixed(2)}"
               class="btn-settle-quick px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">${tr.settleBtn}</button>
@@ -1272,7 +1322,7 @@
               <p class="font-semibold text-sm">${esc(e.description || e.shopName || 'Market Expense')}</p>
               <p class="text-xs text-slate-400">${esc(e.expenseDate)} • ${esc(memMap.get(e.payerMemberId) || 'Unknown')}</p>
             </div>
-            <p class="font-extrabold text-sm">${formatMoney(e.totalAmountPoisha)}</p>
+            <p class="font-extrabold text-sm">${formatMoneyHtml(e.totalAmountPoisha)}</p>
           </div>
         `).join('');
       recEl.querySelectorAll('[data-edit-exp]').forEach(el => el.addEventListener('click', () => openExpenseModal(el.dataset.editExp)));
@@ -1365,7 +1415,7 @@
               <p class="text-xs text-slate-400 mt-0.5">${esc(e.expenseDate)} • ${esc(memMap.get(e.payerMemberId) || 'Unknown')} ${e.items?.length ? `• ${e.items.length} items` : ''} ${safeReceiptUri(e.receiptUri) ? '• 📎 Receipt' : ''}</p>
             </div>
             <div class="flex items-center gap-1.5">
-              <span class="font-extrabold text-sm mr-1">${formatMoney(e.totalAmountPoisha)}</span>
+              <span class="font-extrabold text-sm mr-1">${formatMoneyHtml(e.totalAmountPoisha)}</span>
               <button class="p-1.5 text-slate-400 hover:text-emerald-600 rounded-lg" data-dup-exp="${esc(e.id)}" title="Duplicate">
                 <i data-lucide="copy" class="w-4 h-4"></i>
               </button>
@@ -1408,18 +1458,18 @@
 
       document.getElementById('mdFullName').textContent = m.fullName;
       document.getElementById('mdMeta').textContent = `@${m.nickname || m.fullName} • ${m.isActive ? 'Active' : 'Archived'} • Joined ${m.joinDate}${m.leaveDate ? ` • Left ${m.leaveDate}` : ''}${m.phone ? ` • ${m.phone}` : ''}`;
-      document.getElementById('mdPaid').textContent = formatMoney(bal ? bal.paidPoisha : 0);
-      document.getElementById('mdShare').textContent = formatMoney(bal ? bal.sharePoisha : 0);
+      document.getElementById('mdPaid').innerHTML = formatMoneyHtml(bal ? bal.paidPoisha : 0);
+      document.getElementById('mdShare').innerHTML = formatMoneyHtml(bal ? bal.sharePoisha : 0);
       const netVal = bal ? bal.netBalancePoisha : 0;
       const netEl = document.getElementById('mdNet');
-      netEl.textContent = formatMoney(netVal, true);
+      netEl.innerHTML = formatMoneyHtml(netVal, true);
       netEl.className = `text-sm font-extrabold mt-0.5 ${netVal > 0 ? 'text-emerald-300' : netVal < 0 ? 'text-red-300' : 'text-slate-200'}`;
 
       const expList = state.expenses.filter(e => e.payerMemberId === m.id).sort((a, b) => b.expenseDate.localeCompare(a.expenseDate));
       const mdExpEl = document.getElementById('mdExpenseList');
       mdExpEl.innerHTML = expList.length === 0
         ? '<p class="text-xs text-slate-400 py-2">No expenses recorded for this member.</p>'
-        : expList.map(e => `<div class="py-2 flex items-center justify-between text-xs cursor-pointer hover:opacity-80" data-md-exp="${esc(e.id)}"><div><p class="font-bold">${esc(e.description || e.shopName || 'Market Expense')}</p><p class="text-slate-400">${esc(e.expenseDate)} • ${esc(e.category || 'Grocery')}</p></div><strong>${formatMoney(e.totalAmountPoisha)}</strong></div>`).join('');
+        : expList.map(e => `<div class="py-2 flex items-center justify-between text-xs cursor-pointer hover:opacity-80" data-md-exp="${esc(e.id)}"><div><p class="font-bold">${esc(e.description || e.shopName || 'Market Expense')}</p><p class="text-slate-400">${esc(e.expenseDate)} • ${esc(e.category || 'Grocery')}</p></div><strong>${formatMoneyHtml(e.totalAmountPoisha)}</strong></div>`).join('');
       mdExpEl.querySelectorAll('[data-md-exp]').forEach(el => el.addEventListener('click', () => {
         closeModal('memberDetailModal');
         openExpenseModal(el.dataset.mdExp);
@@ -1429,7 +1479,7 @@
       const payList = state.payments.filter(p => p.payerMemberId === m.id || p.receiverMemberId === m.id).sort((a, b) => b.paymentDate.localeCompare(a.paymentDate));
       document.getElementById('mdPaymentList').innerHTML = payList.length === 0
         ? '<p class="text-xs text-slate-400 py-2">No payments recorded for this member.</p>'
-        : payList.map(p => `<div class="py-2 flex justify-between text-xs"><span>${esc(p.paymentDate)} • ${esc(memMap.get(p.payerMemberId))} → ${esc(memMap.get(p.receiverMemberId))} (${esc(p.paymentMethod)})</span><strong class="text-emerald-600">${formatMoney(p.amountPoisha)}</strong></div>`).join('');
+        : payList.map(p => `<div class="py-2 flex justify-between text-xs"><span>${esc(p.paymentDate)} • ${esc(memMap.get(p.payerMemberId))} → ${esc(memMap.get(p.receiverMemberId))} (${esc(p.paymentMethod)})</span><strong class="text-emerald-600">${formatMoneyHtml(p.amountPoisha)}</strong></div>`).join('');
 
       document.getElementById('btnMdEdit').onclick = () => { closeModal('memberDetailModal'); openMemberModal(m.id); };
       const archBtn = document.getElementById('btnMdArchive');
@@ -1521,7 +1571,7 @@
             : 'border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
         }">
           <span class="text-xs font-bold">${d}</span>
-          ${info ? `<span class="text-[10px] font-bold ${sel ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'}">${formatMoney(info.total)}</span>` : ''}
+          ${info ? `<span class="text-[10px] font-bold ${sel ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'}">${formatMoneyHtml(info.total)}</span>` : ''}
         </button>`;
       }
       const grid = document.getElementById('calendarGrid');
@@ -1536,7 +1586,7 @@
       const dayList = summary.monthExp.filter(e => e.expenseDate === selectedCalDate);
       document.getElementById('calDayExpensesList').innerHTML = dayList.length === 0
         ? '<p class="text-xs text-slate-400 py-3">No expenses on this date.</p>'
-        : dayList.map(e => `<div class="py-2 flex justify-between text-sm"><span>${esc(e.description || e.shopName || 'Market')} (${esc(memMap.get(e.payerMemberId))})</span><strong>${formatMoney(e.totalAmountPoisha)}</strong></div>`).join('');
+        : dayList.map(e => `<div class="py-2 flex justify-between text-sm"><span>${esc(e.description || e.shopName || 'Market')} (${esc(memMap.get(e.payerMemberId))})</span><strong>${formatMoneyHtml(e.totalAmountPoisha)}</strong></div>`).join('');
     }
 
     function renderReports(summary) {
@@ -1544,28 +1594,28 @@
       document.getElementById('reportStatusChip').textContent = closed ? 'CLOSED' : 'OPEN';
       const trR = I18N[state.settings.language] || I18N.en;
       document.getElementById('closeReopenLabel').textContent = closed ? trR.reopenMonth : trR.closeMonth;
-      document.getElementById('repMonthSubtitle').textContent = formatMonthName(selectedMonthKey);
-      document.getElementById('repTotalAmt').textContent = formatMoney(summary.totalPoisha);
+      document.getElementById('repMonthSubtitle').textContent = `${formatMonthName(selectedMonthKey)} • ${state.settings.ownerName || 'MessMate'}`;
+      document.getElementById('repTotalAmt').innerHTML = formatMoneyHtml(summary.totalPoisha);
 
       document.getElementById('repMemberTable').innerHTML = summary.balances.map(b => `
         <tr>
           <td class="py-2 font-semibold">${esc(b.fullName)}</td>
-          <td class="py-2 text-right">${formatMoney(b.paidPoisha)}</td>
-          <td class="py-2 text-right">${formatMoney(b.sharePoisha)}</td>
-          <td class="py-2 text-right">${formatMoney(b.paymentsMadePoisha)}</td>
-          <td class="py-2 text-right font-bold ${b.netBalancePoisha > 0 ? 'text-emerald-600' : b.netBalancePoisha < 0 ? 'text-red-500' : ''}">${formatMoney(b.netBalancePoisha, true)}</td>
+          <td class="py-2 text-right">${formatMoneyHtml(b.paidPoisha)}</td>
+          <td class="py-2 text-right">${formatMoneyHtml(b.sharePoisha)}</td>
+          <td class="py-2 text-right">${formatMoneyHtml(b.paymentsMadePoisha)}</td>
+          <td class="py-2 text-right font-bold ${b.netBalancePoisha > 0 ? 'text-emerald-600' : b.netBalancePoisha < 0 ? 'text-red-500' : ''}">${formatMoneyHtml(b.netBalancePoisha, true)}</td>
         </tr>
       `).join('');
 
       document.getElementById('repSettlements').innerHTML = summary.settlements.length === 0
         ? '<p class="text-xs text-emerald-600 font-semibold">All settled.</p>'
-        : summary.settlements.map(s => `<div class="p-2.5 rounded-lg flex justify-between text-sm" style="background: var(--green-soft);"><span><strong>${esc(s.fromName)}</strong> pays <strong>${esc(s.toName)}</strong></span><strong class="text-emerald-600">${formatMoney(s.amountPoisha)}</strong></div>`).join('');
+        : summary.settlements.map(s => `<div class="p-2.5 rounded-lg flex justify-between text-sm" style="background: var(--green-soft);"><span><strong>${esc(s.fromName)}</strong> pays <strong>${esc(s.toName)}</strong></span><strong class="text-emerald-600">${formatMoneyHtml(s.amountPoisha)}</strong></div>`).join('');
 
       const memMap = new Map(state.members.map(m => [m.id, m.nickname || m.fullName]));
       const repPayEl = document.getElementById('repPayments');
       repPayEl.innerHTML = summary.monthPay.length === 0
         ? '<p class="text-xs text-slate-400 py-2">No payments recorded this month.</p>'
-        : summary.monthPay.map(p => `<div class="py-2 flex items-center justify-between text-sm gap-2"><span>${esc(p.paymentDate)} • ${esc(memMap.get(p.payerMemberId))} → ${esc(memMap.get(p.receiverMemberId))} (${esc(p.paymentMethod)})</span><div class="flex items-center gap-2"><strong class="text-emerald-600">${formatMoney(p.amountPoisha)}</strong><button class="text-red-500 text-xs font-bold" data-del-pay="${esc(p.id)}">✕</button></div></div>`).join('');
+        : summary.monthPay.map(p => `<div class="py-2 flex items-center justify-between text-sm gap-2"><span>${esc(p.paymentDate)} • ${esc(memMap.get(p.payerMemberId))} → ${esc(memMap.get(p.receiverMemberId))} (${esc(p.paymentMethod)})</span><div class="flex items-center gap-2"><strong class="text-emerald-600">${formatMoneyHtml(p.amountPoisha)}</strong><button class="text-red-500 text-xs font-bold" data-del-pay="${esc(p.id)}">✕</button></div></div>`).join('');
       repPayEl.querySelectorAll('[data-del-pay]').forEach(btn => btn.addEventListener('click', () => {
         if (isMonthClosed(selectedMonthKey)) return showToast('Month is closed.');
         const deletedPay = state.payments.find(x => x.id === btn.dataset.delPay);
@@ -1630,6 +1680,7 @@
       }
       recalcItemsTotal();
 
+      syncSelectTriggers();
       const modal = document.getElementById('expenseModal');
       modal.classList.remove('hidden'); modal.classList.add('flex');
     }
@@ -1662,7 +1713,7 @@
         const p = toPoisha(r.querySelector('.it-price').value);
         sum += Math.round(q * p);
       });
-      document.getElementById('itemsCalcTotal').textContent = formatMoney(sum);
+      document.getElementById('itemsCalcTotal').innerHTML = formatMoneyHtml(sum);
       return sum;
     }
 
@@ -1692,6 +1743,7 @@
       document.getElementById('payFormAmount').value = amt;
       document.getElementById('payFormDate').value = new Date().toISOString().slice(0, 10);
       document.getElementById('payFormNotes').value = '';
+      syncSelectTriggers();
       const modal = document.getElementById('paymentModal');
       modal.classList.remove('hidden'); modal.classList.add('flex');
     }
@@ -2409,7 +2461,7 @@
         `Active Members: ${sum.activeCount}`,
         '',
         '*Member Balances:*',
-        ...sum.balances.map(b => `- ${b.nickname}: Paid ${formatMoney(b.paidPoisha)} | Share ${formatMoney(b.sharePoisha)} | Net ${formatMoney(b.netBalancePoisha, true)}`),
+        ...sum.balances.map(b => `- ${b.nickname}: Paid ${formatMoneyHtml(b.paidPoisha)} | Share ${formatMoneyHtml(b.sharePoisha)} | Net ${formatMoneyHtml(b.netBalancePoisha, true)}`),
         '',
         '*Settlement Plan:*',
         ...(sum.settlements.length ? sum.settlements.map(x => `- ${x.fromName} -> ${x.toName}: ${formatMoney(x.amountPoisha)}`) : ['All settled!'])
@@ -2453,6 +2505,69 @@
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       }
     } catch {}
+
+    // ==================== CUSTOM APP PICKER MODAL ====================
+    function openPickerForSelect(sel, titleText) {
+      document.getElementById('pickerTitle').textContent = titleText || 'Select Option';
+      const listEl = document.getElementById('pickerOptions');
+      const opts = Array.from(sel.options);
+      listEl.innerHTML = opts.map(o => {
+        const active = o.value === sel.value;
+        return `<button type="button" data-pick-val="${esc(o.value)}" class="w-full px-3.5 py-2.5 rounded-xl text-left text-sm font-semibold flex items-center justify-between transition ${
+          active
+            ? 'bg-emerald-600 text-white shadow-sm'
+            : 'border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+        }">
+          <span>${esc(o.textContent)}</span>
+          ${active ? '<span class="text-xs font-bold">✓</span>' : ''}
+        </button>`;
+      }).join('');
+      listEl.querySelectorAll('[data-pick-val]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          sel.value = btn.dataset.pickVal;
+          syncSelectTriggers();
+          closeModal('pickerModal');
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+      });
+      openModal('pickerModal');
+    }
+
+    function syncSelectTriggers() {
+      document.querySelectorAll('select[data-enhanced="1"]').forEach(sel => {
+        const btn = sel.nextElementSibling;
+        if (!btn || !btn.classList.contains('custom-select-btn')) return;
+        const selected = sel.options[sel.selectedIndex];
+        const span = btn.querySelector('.cs-label');
+        if (span) span.textContent = selected ? selected.textContent : 'Select...';
+      });
+    }
+
+    function enhanceSelects() {
+      document.querySelectorAll('select.input-field').forEach(sel => {
+        if (sel.dataset.enhanced === '1') return;
+        sel.dataset.enhanced = '1';
+        sel.classList.add('sr-only');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = sel.className.replace('sr-only', '') + ' custom-select-btn flex items-center justify-between text-left cursor-pointer';
+        btn.innerHTML = '<span class="cs-label truncate"></span><span class="text-slate-400 text-xs ml-2 shrink-0">▾</span>';
+        sel.insertAdjacentElement('afterend', btn);
+        btn.addEventListener('click', () => {
+          const prevLabel = sel.previousElementSibling;
+          const title = sel.dataset.pickerTitle || ((prevLabel && prevLabel.tagName === 'LABEL') ? prevLabel.textContent.trim() : 'Select Option');
+          openPickerForSelect(sel, title);
+        });
+      });
+      syncSelectTriggers();
+    }
+
+    document.getElementById('btnClosePicker').addEventListener('click', () => closeModal('pickerModal'));
+    document.getElementById('pickerModal').addEventListener('click', (e) => {
+      if (e.target.id === 'pickerModal') closeModal('pickerModal');
+    });
+
+    enhanceSelects();
 
     // Init
     initCalculator();
