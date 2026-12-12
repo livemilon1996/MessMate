@@ -8,6 +8,7 @@
   <link rel="apple-touch-icon" href="icon-192.png" />
   <title>MessMate – Personal Mess Expense Manager</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>tailwind.config = { darkMode: 'class' };</script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -27,6 +28,7 @@
       --border: #E2E8F0;
     }
     .dark {
+      color-scheme: dark;
       --bg: #0B1320;
       --surface: #131F33;
       --surface-alt: #1B2B45;
@@ -258,12 +260,16 @@
 
     <!-- TAB 3: MEMBERS -->
     <section id="view-members" class="tab-view hidden space-y-4">
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-lg font-bold" data-i18n="messMembers">Mess Members</h2>
         <button id="btnAddMember" class="px-4 py-2 rounded-xl text-white text-sm font-bold flex items-center gap-1.5 shadow" style="background-color: #0F1E36;">
           <i data-lucide="user-plus" class="w-4 h-4"></i>
           <span data-i18n="addMember">Add Member</span>
         </button>
+      </div>
+      <div class="relative">
+        <input id="memSearchInput" type="text" class="input-field pl-9 text-sm" placeholder="Search member by name, nickname, or phone..." />
+        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
       </div>
       <div id="membersListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
     </section>
@@ -534,6 +540,50 @@
         </div>
         <input id="memFormNotes" type="text" placeholder="Notes" class="input-field text-sm" />
         <button id="btnSaveMember" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">Save Member</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: MEMBER DETAILS -->
+  <div id="memberDetailModal" class="fixed inset-0 z-40 hidden bg-black/50 items-center justify-center p-4 overflow-y-auto">
+    <div class="card w-full max-w-lg p-5 shadow-2xl my-auto max-h-[92vh] overflow-y-auto space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 id="mdFullName" class="text-lg font-extrabold">Member Name</h3>
+          <p id="mdMeta" class="text-xs text-slate-400 mt-0.5"></p>
+        </div>
+        <button id="btnCloseMemDetail" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="rounded-xl p-3.5 text-white grid grid-cols-3 gap-2" style="background: linear-gradient(135deg, #0F1E36 0%, #1E3A5F 100%);">
+        <div>
+          <p class="text-[10px] text-slate-300 uppercase">Paid</p>
+          <p id="mdPaid" class="text-sm font-extrabold mt-0.5">৳0.00</p>
+        </div>
+        <div>
+          <p class="text-[10px] text-slate-300 uppercase">Share</p>
+          <p id="mdShare" class="text-sm font-extrabold mt-0.5">৳0.00</p>
+        </div>
+        <div>
+          <p class="text-[10px] text-slate-300 uppercase">Net Balance</p>
+          <p id="mdNet" class="text-sm font-extrabold mt-0.5 text-emerald-300">৳0.00</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button id="btnMdEdit" class="flex-1 py-2 rounded-xl border text-xs font-bold">Edit</button>
+        <button id="btnMdArchive" class="flex-1 py-2 rounded-xl border text-xs font-bold">Archive</button>
+        <button id="btnMdDelete" class="flex-1 py-2 rounded-xl border border-red-400 text-red-500 text-xs font-bold">Delete</button>
+      </div>
+
+      <div>
+        <h4 class="font-bold text-xs uppercase text-slate-400 mb-2">Expense History</h4>
+        <div id="mdExpenseList" class="divide-y divide-slate-200 dark:divide-slate-700/60 max-h-48 overflow-y-auto"></div>
+      </div>
+
+      <div>
+        <h4 class="font-bold text-xs uppercase text-slate-400 mb-2">Payment History</h4>
+        <div id="mdPaymentList" class="divide-y divide-slate-200 dark:divide-slate-700/60 max-h-40 overflow-y-auto"></div>
       </div>
     </div>
   </div>
@@ -851,6 +901,18 @@
     }
 
     // ==================== UI HELPERS ====================
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('flex');
+      el.classList.add('hidden');
+    }
     let toastTimer = null;
     function showToast(msg, onUndo = null) {
       const el = document.getElementById('toastEl');
@@ -870,11 +932,10 @@
     function openConfirm(title, msg, onOk) {
       document.getElementById('confirmTitle').textContent = title;
       document.getElementById('confirmMessage').textContent = msg;
-      const modal = document.getElementById('confirmModal');
-      modal.classList.remove('hidden'); modal.classList.add('flex');
+      openModal('confirmModal');
       const okBtn = document.getElementById('btnConfirmOk');
       const cancelBtn = document.getElementById('btnConfirmCancel');
-      const close = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
+      const close = () => closeModal('confirmModal');
       okBtn.onclick = () => { close(); onOk(); };
       cancelBtn.onclick = close;
     }
@@ -896,6 +957,9 @@
         if (dict[k]) el.textContent = dict[k];
       });
       document.getElementById('btnLangToggle').textContent = state.settings.language === 'en' ? 'বাংলা' : 'EN';
+      document.getElementById('btnThemeToggle').innerHTML = state.settings.dark
+        ? '<i data-lucide="sun" class="w-4 h-4 text-amber-300"></i>'
+        : '<i data-lucide="moon" class="w-4 h-4"></i>';
     }
 
     // ==================== RENDERING ====================
@@ -1002,7 +1066,15 @@
           labels: days.map(d => d.slice(8, 10)),
           datasets: [{ label: 'Daily Expense', data: dayVals, backgroundColor: '#16A34A', borderRadius: 6 }]
         },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: state.settings.dark ? '#94A3B8' : '#5A6B82' }, grid: { display: false } },
+            y: { ticks: { color: state.settings.dark ? '#94A3B8' : '#5A6B82' }, grid: { color: state.settings.dark ? 'rgba(148,163,184,0.12)' : 'rgba(15,30,54,0.06)' } }
+          }
+        }
       });
 
       const [y, m] = selectedMonthKey.split('-').map(Number);
@@ -1021,7 +1093,15 @@
           labels: mLabels,
           datasets: [{ label: 'Monthly Total', data: mVals, backgroundColor: '#1E3A5F', borderRadius: 6 }]
         },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: state.settings.dark ? '#94A3B8' : '#5A6B82' }, grid: { display: false } },
+            y: { ticks: { color: state.settings.dark ? '#94A3B8' : '#5A6B82' }, grid: { color: state.settings.dark ? 'rgba(148,163,184,0.12)' : 'rgba(15,30,54,0.06)' } }
+          }
+        }
       });
     }
 
@@ -1040,7 +1120,9 @@
         if (prevVal !== 'ALL' && e.payerMemberId !== prevVal) return false;
         if (df && e.expenseDate !== df) return false;
         if (q) {
-          const text = `${e.description || ''} ${e.shopName || ''} ${e.notes || ''} ${memMap.get(e.payerMemberId) || ''}`.toLowerCase();
+          const itemsText = (e.items || []).map(it => it.itemName).join(' ');
+          const amtText = (e.totalAmountPoisha / 100).toFixed(2);
+          const text = `${e.description || ''} ${e.shopName || ''} ${e.notes || ''} ${e.category || ''} ${itemsText} ${amtText} ${memMap.get(e.payerMemberId) || ''}`.toLowerCase();
           if (!text.includes(q)) return false;
         }
         return true;
@@ -1091,18 +1173,76 @@
       }));
     }
 
+    function openMemberDetailModal(memberId) {
+      const m = state.members.find(x => x.id === memberId);
+      if (!m) return;
+      const sum = calculateMonthlySummary(selectedMonthKey);
+      const bal = sum.balances.find(b => b.memberId === m.id);
+
+      document.getElementById('mdFullName').textContent = m.fullName;
+      document.getElementById('mdMeta').textContent = `@${m.nickname || m.fullName} • ${m.isActive ? 'Active' : 'Archived'} • Joined ${m.joinDate}${m.leaveDate ? ` • Left ${m.leaveDate}` : ''}${m.phone ? ` • ${m.phone}` : ''}`;
+      document.getElementById('mdPaid').textContent = formatMoney(bal ? bal.paidPoisha : 0);
+      document.getElementById('mdShare').textContent = formatMoney(bal ? bal.sharePoisha : 0);
+      const netVal = bal ? bal.netBalancePoisha : 0;
+      const netEl = document.getElementById('mdNet');
+      netEl.textContent = formatMoney(netVal, true);
+      netEl.className = `text-sm font-extrabold mt-0.5 ${netVal > 0 ? 'text-emerald-300' : netVal < 0 ? 'text-red-300' : 'text-slate-200'}`;
+
+      const expList = state.expenses.filter(e => e.payerMemberId === m.id).sort((a, b) => b.expenseDate.localeCompare(a.expenseDate));
+      const mdExpEl = document.getElementById('mdExpenseList');
+      mdExpEl.innerHTML = expList.length === 0
+        ? '<p class="text-xs text-slate-400 py-2">No expenses recorded for this member.</p>'
+        : expList.map(e => `<div class="py-2 flex items-center justify-between text-xs cursor-pointer hover:opacity-80" data-md-exp="${e.id}"><div><p class="font-bold">${e.description || e.shopName || 'Market Expense'}</p><p class="text-slate-400">${e.expenseDate} • ${e.category || 'Grocery'}</p></div><strong>${formatMoney(e.totalAmountPoisha)}</strong></div>`).join('');
+      mdExpEl.querySelectorAll('[data-md-exp]').forEach(el => el.addEventListener('click', () => {
+        closeModal('memberDetailModal');
+        openExpenseModal(el.dataset.mdExp);
+      }));
+
+      const memMap = new Map(state.members.map(x => [x.id, x.nickname || x.fullName]));
+      const payList = state.payments.filter(p => p.payerMemberId === m.id || p.receiverMemberId === m.id).sort((a, b) => b.paymentDate.localeCompare(a.paymentDate));
+      document.getElementById('mdPaymentList').innerHTML = payList.length === 0
+        ? '<p class="text-xs text-slate-400 py-2">No payments recorded for this member.</p>'
+        : payList.map(p => `<div class="py-2 flex justify-between text-xs"><span>${p.paymentDate} • ${memMap.get(p.payerMemberId)} → ${memMap.get(p.receiverMemberId)} (${p.paymentMethod})</span><strong class="text-emerald-600">${formatMoney(p.amountPoisha)}</strong></div>`).join('');
+
+      document.getElementById('btnMdEdit').onclick = () => { closeModal('memberDetailModal'); openMemberModal(m.id); };
+      const archBtn = document.getElementById('btnMdArchive');
+      archBtn.textContent = m.isActive ? 'Archive' : 'Restore';
+      archBtn.onclick = () => {
+        m.isActive = !m.isActive;
+        m.leaveDate = m.isActive ? null : new Date().toISOString().slice(0, 10);
+        saveState(); closeModal('memberDetailModal'); renderAll();
+      };
+      document.getElementById('btnMdDelete').onclick = () => {
+        const hasTx = state.expenses.some(e => e.payerMemberId === m.id) || state.payments.some(p => p.payerMemberId === m.id || p.receiverMemberId === m.id);
+        if (hasTx) {
+          return showToast('Cannot delete member with transactions. Archive instead.');
+        }
+        openConfirm('Delete Member?', `Permanently delete ${m.fullName}?`, () => {
+          state.members = state.members.filter(x => x.id !== m.id);
+          saveState(); closeModal('memberDetailModal'); renderAll(); showToast('Member deleted');
+        });
+      };
+
+      openModal('memberDetailModal');
+    }
+
     function renderMembers() {
+      const q = (document.getElementById('memSearchInput')?.value || '').trim().toLowerCase();
+      const filtered = state.members.filter(m => {
+        if (!q) return true;
+        return `${m.fullName} ${m.nickname || ''} ${m.phone || ''}`.toLowerCase().includes(q);
+      });
       const container = document.getElementById('membersListContainer');
-      container.innerHTML = state.members.length === 0
-        ? '<div class="card p-8 text-center text-sm text-slate-400 col-span-full">No mess members yet. Click <strong>Add Member</strong> above to add your first member.</div>'
-        : state.members.map(m => `
+      container.innerHTML = filtered.length === 0
+        ? '<div class="card p-8 text-center text-sm text-slate-400 col-span-full">No matching members found.</div>'
+        : filtered.map(m => `
         <div class="card p-4 flex items-center justify-between gap-3 ${m.isActive ? '' : 'opacity-65'}">
-          <div class="flex items-center gap-3 min-w-0">
+          <div class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer" data-detail-mem="${m.id}">
             <div class="w-10 h-10 rounded-full text-white font-bold flex items-center justify-center shrink-0" style="background-color: #0F1E36;">
               ${(m.nickname || m.fullName).slice(0, 2).toUpperCase()}
             </div>
             <div class="min-w-0">
-              <p class="font-bold text-sm truncate">${m.fullName}</p>
+              <p class="font-bold text-sm truncate hover:text-emerald-600">${m.fullName}</p>
               <p class="text-xs text-slate-400 truncate">@${m.nickname || m.fullName} • Joined ${m.joinDate}${m.leaveDate ? ` • Left ${m.leaveDate}` : ''}</p>
             </div>
           </div>
@@ -1113,6 +1253,7 @@
         </div>
       `).join('');
 
+      container.querySelectorAll('[data-detail-mem]').forEach(el => el.addEventListener('click', () => openMemberDetailModal(el.dataset.detailMem)));
       container.querySelectorAll('[data-edit-mem]').forEach(b => b.addEventListener('click', () => openMemberModal(b.dataset.editMem)));
       container.querySelectorAll('[data-arch-mem]').forEach(b => b.addEventListener('click', () => {
         const mem = state.members.find(x => x.id === b.dataset.archMem);
@@ -1189,9 +1330,21 @@
         : summary.settlements.map(s => `<div class="p-2.5 rounded-lg flex justify-between text-sm" style="background: var(--green-soft);"><span><strong>${s.fromName}</strong> pays <strong>${s.toName}</strong></span><strong class="text-emerald-600">${formatMoney(s.amountPoisha)}</strong></div>`).join('');
 
       const memMap = new Map(state.members.map(m => [m.id, m.nickname || m.fullName]));
-      document.getElementById('repPayments').innerHTML = summary.monthPay.length === 0
+      const repPayEl = document.getElementById('repPayments');
+      repPayEl.innerHTML = summary.monthPay.length === 0
         ? '<p class="text-xs text-slate-400 py-2">No payments recorded this month.</p>'
-        : summary.monthPay.map(p => `<div class="py-2 flex justify-between text-sm"><span>${p.paymentDate} • ${memMap.get(p.payerMemberId)} → ${memMap.get(p.receiverMemberId)} (${p.paymentMethod})</span><strong class="text-emerald-600">${formatMoney(p.amountPoisha)}</strong></div>`).join('');
+        : summary.monthPay.map(p => `<div class="py-2 flex items-center justify-between text-sm gap-2"><span>${p.paymentDate} • ${memMap.get(p.payerMemberId)} → ${memMap.get(p.receiverMemberId)} (${p.paymentMethod})</span><div class="flex items-center gap-2"><strong class="text-emerald-600">${formatMoney(p.amountPoisha)}</strong><button class="text-red-500 text-xs font-bold" data-del-pay="${p.id}">✕</button></div></div>`).join('');
+      repPayEl.querySelectorAll('[data-del-pay]').forEach(btn => btn.addEventListener('click', () => {
+        if (isMonthClosed(selectedMonthKey)) return showToast('Month is closed.');
+        const deletedPay = state.payments.find(x => x.id === btn.dataset.delPay);
+        openConfirm('Delete Payment?', 'Balances will recalculate automatically.', () => {
+          state.payments = state.payments.filter(x => x.id !== btn.dataset.delPay);
+          saveState(); renderAll();
+          showToast('Payment deleted', () => {
+            if (deletedPay) { state.payments.push(deletedPay); saveState(); renderAll(); }
+          });
+        });
+      }));
     }
 
     function renderSettings() {
@@ -1218,6 +1371,12 @@
       document.getElementById('expFormDesc').value = existing?.description || '';
       document.getElementById('expFormShop').value = existing?.shopName || '';
       document.getElementById('expFormNotes').value = existing?.notes || '';
+      document.getElementById('expFormReceipt').value = '';
+      const ovCheck = document.getElementById('expOverrideCheck');
+      const ovInput = document.getElementById('expOverrideInput');
+      ovCheck.checked = Boolean(existing?.isOverrideTotal);
+      ovInput.value = existing?.isOverrideTotal ? (existing.totalAmountPoisha / 100).toFixed(2) : '';
+      ovInput.classList.toggle('hidden', !ovCheck.checked);
       draftReceiptUri = existing?.receiptUri || null;
       const prevImg = document.getElementById('expReceiptPreview');
       if (draftReceiptUri) { prevImg.src = draftReceiptUri; prevImg.classList.remove('hidden'); } else { prevImg.classList.add('hidden'); }
@@ -1307,12 +1466,17 @@
 
     // ==================== CALCULATOR ====================
     function initCalculator() {
-      const keys = ['C','⌫','/','*','7','8','9','-','4','5','6','+','1','2','3','=','0','.','00','='];
+      const keys = ['C','⌫','%','/','7','8','9','*','4','5','6','-','1','2','3','+','0','.','00','='];
       const pad = document.getElementById('calcKeypad');
       pad.innerHTML = keys.map(k => `<button class="py-2.5 rounded-xl font-bold text-sm border ${k === '=' ? 'bg-emerald-600 text-white' : ''}" data-ck="${k}">${k}</button>`).join('');
       pad.querySelectorAll('[data-ck]').forEach(b => b.addEventListener('click', () => {
         const k = b.dataset.ck;
-        if (k === 'C') calcExpr = '0';
+        if (k === '%') {
+          try {
+            const v = Function(`"use strict"; return (${calcExpr})`)();
+            calcExpr = String(Math.round((v / 100) * 10000) / 10000);
+          } catch { calcExpr = 'Error'; }
+        } else if (k === 'C') calcExpr = '0';
         else if (k === '⌫') calcExpr = calcExpr.length <= 1 ? '0' : calcExpr.slice(0, -1);
         else if (k === '=') {
           try {
@@ -1368,7 +1532,7 @@
 
     document.getElementById('fabAddExpense').addEventListener('click', () => openExpenseModal());
     document.getElementById('btnCalAddExpense').addEventListener('click', () => openExpenseModal(null, selectedCalDate));
-    document.getElementById('btnCloseExpModal').addEventListener('click', () => document.getElementById('expenseModal').classList.add('hidden'));
+    document.getElementById('btnCloseExpModal').addEventListener('click', () => closeModal('expenseModal'));
     document.getElementById('tabModeQuick').addEventListener('click', () => setEntryMode('quick'));
     document.getElementById('tabModeDetailed').addEventListener('click', () => setEntryMode('detailed'));
     document.getElementById('btnAddItemRow').addEventListener('click', () => addItemRow());
@@ -1408,6 +1572,13 @@
         totalPoisha = toPoisha(document.getElementById('expFormAmount').value);
       }
       if (totalPoisha <= 0) return showToast('Amount must be greater than zero.');
+      const splitMode = document.getElementById('expSplitMode').value;
+      const customSplitIds = splitMode === 'custom'
+        ? Array.from(document.querySelectorAll('.custom-split-cb:checked')).map(c => c.value)
+        : null;
+      if (splitMode === 'custom' && (!customSplitIds || customSplitIds.length === 0)) {
+        return showToast('Select at least 1 member for custom split.');
+      }
 
       const commit = () => {
         const rec = {
@@ -1419,9 +1590,7 @@
           receiptUri: draftReceiptUri,
           notes: document.getElementById('expFormNotes').value.trim(),
           category: document.getElementById('expFormCategory').value,
-          splitMemberIds: document.getElementById('expSplitMode').value === 'custom'
-            ? Array.from(document.querySelectorAll('.custom-split-cb:checked')).map(c => c.value)
-            : null,
+          splitMemberIds: customSplitIds,
           enteredBy: state.settings.ownerName, items
         };
         if (editingExpenseId) {
@@ -1432,7 +1601,7 @@
         }
         selectedMonthKey = date.slice(0, 7);
         saveState();
-        document.getElementById('expenseModal').classList.add('hidden');
+        closeModal('expenseModal');
         renderAll();
         showToast(editingExpenseId ? 'Expense updated' : 'Expense saved');
       };
@@ -1448,7 +1617,9 @@
     });
 
     document.getElementById('btnAddMember').addEventListener('click', () => openMemberModal());
-    document.getElementById('btnCloseMemModal').addEventListener('click', () => document.getElementById('memberModal').classList.add('hidden'));
+    document.getElementById('btnCloseMemModal').addEventListener('click', () => closeModal('memberModal'));
+    document.getElementById('btnCloseMemDetail').addEventListener('click', () => closeModal('memberDetailModal'));
+    document.getElementById('memSearchInput').addEventListener('input', () => renderMembers());
     document.getElementById('btnSaveMember').addEventListener('click', () => {
       const fullName = document.getElementById('memFormName').value.trim();
       const joinDate = document.getElementById('memFormJoin').value;
@@ -1473,11 +1644,11 @@
           joinDate, leaveDate, isActive: true, notes: document.getElementById('memFormNotes').value.trim()
         });
       }
-      saveState(); document.getElementById('memberModal').classList.add('hidden'); renderAll(); showToast('Member saved');
+      saveState(); closeModal('memberModal'); renderAll(); showToast('Member saved');
     });
 
     document.getElementById('btnQuickPayment').addEventListener('click', () => openPaymentModal());
-    document.getElementById('btnClosePayModal').addEventListener('click', () => document.getElementById('paymentModal').classList.add('hidden'));
+    document.getElementById('btnClosePayModal').addEventListener('click', () => closeModal('paymentModal'));
     document.getElementById('btnSavePayment').addEventListener('click', () => {
       const payerId = document.getElementById('payFormPayer').value;
       const recvId = document.getElementById('payFormReceiver').value;
@@ -1491,7 +1662,7 @@
         paymentMethod: document.getElementById('payFormMethod').value,
         isAdvance: false, notes: document.getElementById('payFormNotes').value.trim()
       });
-      saveState(); document.getElementById('paymentModal').classList.add('hidden'); renderAll(); showToast('Payment recorded');
+      saveState(); closeModal('paymentModal'); renderAll(); showToast('Payment recorded');
     });
 
     // Filters & Nav shortcuts
@@ -1575,18 +1746,18 @@
         const m = document.getElementById('pinSetModal'); m.classList.remove('hidden'); m.classList.add('flex');
       }
     });
-    document.getElementById('btnPinSetCancel').addEventListener('click', () => document.getElementById('pinSetModal').classList.add('hidden'));
+    document.getElementById('btnPinSetCancel').addEventListener('click', () => closeModal('pinSetModal'));
     document.getElementById('btnPinSetSave').addEventListener('click', () => {
       const pin = document.getElementById('pinSetInput').value;
       if (!/^\d{4}$/.test(pin)) return showToast('Enter 4 digits');
       state.settings.pin = pin; saveState();
-      document.getElementById('pinSetModal').classList.add('hidden');
+      closeModal('pinSetModal');
       renderSettings(); showToast('PIN lock enabled');
     });
     document.getElementById('pinUnlockInput').addEventListener('input', (e) => {
       if (e.target.value.length === 4) {
         if (e.target.value === state.settings.pin) {
-          document.getElementById('lockOverlay').classList.add('hidden');
+          closeModal('lockOverlay');
           e.target.value = '';
         } else {
           document.getElementById('pinErrorMsg').classList.remove('hidden');
@@ -1611,6 +1782,7 @@
         }
       };
       reader.readAsText(file);
+      e.target.value = '';
     });
 
 
@@ -1627,13 +1799,21 @@
     }
     document.getElementById('btnCalcTop').addEventListener('click', openCalcModal);
     document.getElementById('btnOpenCalcFromExp').addEventListener('click', openCalcModal);
-    document.getElementById('btnCloseCalcModal').addEventListener('click', () => document.getElementById('calcModal').classList.add('hidden'));
+    document.getElementById('btnCloseCalcModal').addEventListener('click', () => closeModal('calcModal'));
     document.getElementById('btnUseCalcAmount').addEventListener('click', () => {
       const val = parseFloat(calcExpr);
       if (Number.isFinite(val)) {
-        document.getElementById('expFormAmount').value = val.toFixed(2);
-        document.getElementById('calcModal').classList.add('hidden');
-        if (document.getElementById('expenseModal').classList.contains('hidden')) openExpenseModal();
+        const wasClosed = document.getElementById('expenseModal').classList.contains('hidden');
+        if (wasClosed) openExpenseModal();
+        if (entryMode === 'detailed') {
+          document.getElementById('expOverrideCheck').checked = true;
+          const ov = document.getElementById('expOverrideInput');
+          ov.classList.remove('hidden');
+          ov.value = val.toFixed(2);
+        } else {
+          document.getElementById('expFormAmount').value = val.toFixed(2);
+        }
+        closeModal('calcModal');
       }
     });
 
@@ -1641,7 +1821,7 @@
     document.getElementById('btnHelpTop').addEventListener('click', () => {
       const m = document.getElementById('helpModal'); m.classList.remove('hidden'); m.classList.add('flex');
     });
-    const closeHelp = () => document.getElementById('helpModal').classList.add('hidden');
+    const closeHelp = () => closeModal('helpModal');
     document.getElementById('btnCloseHelpModal').addEventListener('click', closeHelp);
     document.getElementById('btnOkHelpModal').addEventListener('click', closeHelp);
 
