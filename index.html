@@ -6,6 +6,12 @@
   <meta name="theme-color" content="#0F1E36" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon-192.png" />
+  <meta name="description" content="Manage shared mess grocery expenses, balances, and monthly settlements locally—100% free." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="MessMate – Personal Mess Expense Manager" />
+  <meta property="og:description" content="Track shared mess grocery expenses, balances, and monthly settlements easily—100% free & private." />
+  <meta property="og:image" content="https://livemilon1996.github.io/MessMate/icon-512.png" />
+  <meta property="og:url" content="https://livemilon1996.github.io/MessMate/" />
   <title>MessMate – Personal Mess Expense Manager</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>tailwind.config = { darkMode: 'class' };</script>
@@ -999,6 +1005,91 @@
       };
     }
 
+    // ==================== SECURITY & SANITIZATION ====================
+    function esc(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function safeReceiptUri(uri) {
+      if (typeof uri !== 'string' || uri.length > 4 * 1024 * 1024) return null;
+      return /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(uri) ? uri : null;
+    }
+
+    function cleanStr(val, maxLen = 200) {
+      return String(val ?? '').replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, maxLen);
+    }
+
+    function validDate(val, fallback) {
+      const str = String(val ?? '').trim();
+      return /^\d{4}-\d{2}-\d{2}$/.test(str) ? str : fallback;
+    }
+
+    function safeSheetCell(val) {
+      if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+      const str = String(val ?? '');
+      return /^[=+\-@\t\r]/.test(str) ? "'" + str : str;
+    }
+
+    function safeJsonParse(rawText) {
+      return JSON.parse(rawText, (key, value) => {
+        if (key === '__proto__' || key === 'constructor' || key === 'prototype') return undefined;
+        return value;
+      });
+    }
+
+    async function sha256Hex(str) {
+      if (window.crypto && crypto.subtle) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+      return null;
+    }
+
+    function safeEvalMath(expr) {
+      const tokens = String(expr).match(/(\d+(?:\.\d+)?|\.\d+|[+\-*/])/g);
+      if (!tokens || tokens.join('') !== String(expr).replace(/\s+/g, '')) throw new Error('Invalid');
+      let pos = 0;
+      function parseExpr() {
+        let v = parseTerm();
+        while (pos < tokens.length && (tokens[pos] === '+' || tokens[pos] === '-')) {
+          const op = tokens[pos++];
+          v = op === '+' ? v + parseTerm() : v - parseTerm();
+        }
+        return v;
+      }
+      function parseTerm() {
+        let v = parseFactor();
+        while (pos < tokens.length && (tokens[pos] === '*' || tokens[pos] === '/')) {
+          const op = tokens[pos++];
+          const r = parseFactor();
+          if (op === '/' && r === 0) throw new Error('Div0');
+          v = op === '*' ? v * r : v / r;
+        }
+        return v;
+      }
+      function parseFactor() {
+        if (tokens[pos] === '-') { pos++; return -parseFactor(); }
+        const n = parseFloat(tokens[pos++]);
+        if (!Number.isFinite(n)) throw new Error('NaN');
+        return n;
+      }
+      return Math.round(parseExpr() * 10000) / 10000;
+    }
+
+    async function hashPinSha256(pin) {
+      const data = new TextEncoder().encode('messmate_salt_' + pin);
+      if (window.crypto && crypto.subtle) {
+        const buf = await crypto.subtle.digest('SHA-256', data);
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+      return 'pin_' + btoa(pin);
+    }
+
     // ==================== UI HELPERS ====================
     function openModal(id) {
       const el = document.getElementById(id);
@@ -1102,7 +1193,7 @@
             const lbl = b.netBalancePoisha > 0 ? tr.receives : b.netBalancePoisha < 0 ? tr.owes : tr.even;
             return `<div class="py-2.5 flex items-center justify-between">
               <div>
-                <p class="font-bold text-sm">${b.fullName} ${i === 0 && b.paidPoisha > 0 ? '👑' : ''}</p>
+                <p class="font-bold text-sm">${esc(b.fullName)} ${i === 0 && b.paidPoisha > 0 ? '👑' : ''}</p>
                 <p class="text-xs text-slate-400">${tr.paidLbl}: ${formatMoney(b.paidPoisha)} • ${tr.shareLbl}: ${formatMoney(b.sharePoisha)}</p>
               </div>
               <div class="text-right">
@@ -1121,10 +1212,10 @@
         : summary.settlements.map(s => `
           <div class="p-3 rounded-xl flex items-center justify-between" style="background-color: var(--green-soft);">
             <div>
-              <p class="text-sm"><strong>${s.fromName}</strong> → <strong>${s.toName}</strong></p>
+              <p class="text-sm"><strong>${esc(s.fromName)}</strong> → <strong>${esc(s.toName)}</strong></p>
               <p class="text-sm font-extrabold text-emerald-600">${formatMoney(s.amountPoisha)}</p>
             </div>
-            <button data-settle-from="${s.fromId}" data-settle-to="${s.toId}" data-settle-amt="${(s.amountPoisha/100).toFixed(2)}"
+            <button data-settle-from="${esc(s.fromId)}" data-settle-to="${esc(s.toId)}" data-settle-amt="${(s.amountPoisha/100).toFixed(2)}"
               class="btn-settle-quick px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">${tr.settleBtn}</button>
           </div>
         `).join('');
@@ -1141,10 +1232,10 @@
       recEl.innerHTML = recent.length === 0
         ? '<p class="text-xs text-slate-400 py-3">No expenses recorded this month.</p>'
         : recent.map(e => `
-          <div class="py-2.5 flex items-center justify-between cursor-pointer hover:opacity-80" data-edit-exp="${e.id}">
+          <div class="py-2.5 flex items-center justify-between cursor-pointer hover:opacity-80" data-edit-exp="${esc(e.id)}">
             <div>
-              <p class="font-semibold text-sm">${e.description || e.shopName || 'Market Expense'}</p>
-              <p class="text-xs text-slate-400">${e.expenseDate} • ${memMap.get(e.payerMemberId) || 'Unknown'}</p>
+              <p class="font-semibold text-sm">${esc(e.description || e.shopName || 'Market Expense')}</p>
+              <p class="text-xs text-slate-400">${esc(e.expenseDate)} • ${esc(memMap.get(e.payerMemberId) || 'Unknown')}</p>
             </div>
             <p class="font-extrabold text-sm">${formatMoney(e.totalAmountPoisha)}</p>
           </div>
@@ -1210,7 +1301,7 @@
       const memFilter = document.getElementById('expMemberFilter');
       const prevVal = memFilter.value || 'ALL';
       memFilter.innerHTML = `<option value="ALL">All Members</option>` +
-        state.members.map(m => `<option value="${m.id}">${m.nickname || m.fullName}</option>`).join('');
+        state.members.map(m => `<option value="${esc(m.id)}">${esc(m.nickname || m.fullName)}</option>`).join('');
       memFilter.value = prevVal;
 
       const q = document.getElementById('expSearchInput').value.trim().toLowerCase();
@@ -1234,16 +1325,16 @@
         ? '<div class="card p-8 text-center text-sm text-slate-400">No matching expenses found.</div>'
         : list.map(e => `
           <div class="card p-3.5 flex items-center justify-between gap-3">
-            <div class="min-w-0 flex-1 cursor-pointer" data-edit-exp="${e.id}">
-              <p class="font-bold text-sm truncate">${e.description || e.shopName || 'Market Expense'}</p>
-              <p class="text-xs text-slate-400 mt-0.5">${e.expenseDate} • ${memMap.get(e.payerMemberId) || 'Unknown'} ${e.items?.length ? `• ${e.items.length} items` : ''} ${e.receiptUri ? '• 📎 Receipt' : ''}</p>
+            <div class="min-w-0 flex-1 cursor-pointer" data-edit-exp="${esc(e.id)}">
+              <p class="font-bold text-sm truncate">${esc(e.description || e.shopName || 'Market Expense')}</p>
+              <p class="text-xs text-slate-400 mt-0.5">${esc(e.expenseDate)} • ${esc(memMap.get(e.payerMemberId) || 'Unknown')} ${e.items?.length ? `• ${e.items.length} items` : ''} ${safeReceiptUri(e.receiptUri) ? '• 📎 Receipt' : ''}</p>
             </div>
             <div class="flex items-center gap-1.5">
               <span class="font-extrabold text-sm mr-1">${formatMoney(e.totalAmountPoisha)}</span>
-              <button class="p-1.5 text-slate-400 hover:text-emerald-600 rounded-lg" data-dup-exp="${e.id}" title="Duplicate">
+              <button class="p-1.5 text-slate-400 hover:text-emerald-600 rounded-lg" data-dup-exp="${esc(e.id)}" title="Duplicate">
                 <i data-lucide="copy" class="w-4 h-4"></i>
               </button>
-              <button class="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg" data-del-exp="${e.id}" title="Delete">
+              <button class="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg" data-del-exp="${esc(e.id)}" title="Delete">
                 <i data-lucide="trash-2" class="w-4 h-4"></i>
               </button>
             </div>
@@ -1293,7 +1384,7 @@
       const mdExpEl = document.getElementById('mdExpenseList');
       mdExpEl.innerHTML = expList.length === 0
         ? '<p class="text-xs text-slate-400 py-2">No expenses recorded for this member.</p>'
-        : expList.map(e => `<div class="py-2 flex items-center justify-between text-xs cursor-pointer hover:opacity-80" data-md-exp="${e.id}"><div><p class="font-bold">${e.description || e.shopName || 'Market Expense'}</p><p class="text-slate-400">${e.expenseDate} • ${e.category || 'Grocery'}</p></div><strong>${formatMoney(e.totalAmountPoisha)}</strong></div>`).join('');
+        : expList.map(e => `<div class="py-2 flex items-center justify-between text-xs cursor-pointer hover:opacity-80" data-md-exp="${esc(e.id)}"><div><p class="font-bold">${esc(e.description || e.shopName || 'Market Expense')}</p><p class="text-slate-400">${esc(e.expenseDate)} • ${esc(e.category || 'Grocery')}</p></div><strong>${formatMoney(e.totalAmountPoisha)}</strong></div>`).join('');
       mdExpEl.querySelectorAll('[data-md-exp]').forEach(el => el.addEventListener('click', () => {
         closeModal('memberDetailModal');
         openExpenseModal(el.dataset.mdExp);
@@ -1303,7 +1394,7 @@
       const payList = state.payments.filter(p => p.payerMemberId === m.id || p.receiverMemberId === m.id).sort((a, b) => b.paymentDate.localeCompare(a.paymentDate));
       document.getElementById('mdPaymentList').innerHTML = payList.length === 0
         ? '<p class="text-xs text-slate-400 py-2">No payments recorded for this member.</p>'
-        : payList.map(p => `<div class="py-2 flex justify-between text-xs"><span>${p.paymentDate} • ${memMap.get(p.payerMemberId)} → ${memMap.get(p.receiverMemberId)} (${p.paymentMethod})</span><strong class="text-emerald-600">${formatMoney(p.amountPoisha)}</strong></div>`).join('');
+        : payList.map(p => `<div class="py-2 flex justify-between text-xs"><span>${esc(p.paymentDate)} • ${esc(memMap.get(p.payerMemberId))} → ${esc(memMap.get(p.receiverMemberId))} (${esc(p.paymentMethod)})</span><strong class="text-emerald-600">${formatMoney(p.amountPoisha)}</strong></div>`).join('');
 
       document.getElementById('btnMdEdit').onclick = () => { closeModal('memberDetailModal'); openMemberModal(m.id); };
       const archBtn = document.getElementById('btnMdArchive');
@@ -1338,13 +1429,13 @@
         ? '<div class="card p-8 text-center text-sm text-slate-400 col-span-full">No matching members found.</div>'
         : filtered.map(m => `
         <div class="card p-4 flex items-center justify-between gap-3 ${m.isActive ? '' : 'opacity-65'}">
-          <div class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer" data-detail-mem="${m.id}">
+          <div class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer" data-detail-mem="${esc(m.id)}">
             <div class="w-10 h-10 rounded-full text-white font-bold flex items-center justify-center shrink-0" style="background-color: #0F1E36;">
-              ${(m.nickname || m.fullName).slice(0, 2).toUpperCase()}
+              ${esc((m.nickname || m.fullName).slice(0, 2).toUpperCase())}
             </div>
             <div class="min-w-0">
-              <p class="font-bold text-sm truncate hover:text-emerald-600">${m.fullName}</p>
-              <p class="text-xs text-slate-400 truncate">@${m.nickname || m.fullName} • Joined ${m.joinDate}${m.leaveDate ? ` • Left ${m.leaveDate}` : ''}</p>
+              <p class="font-bold text-sm truncate hover:text-emerald-600">${esc(m.fullName)}</p>
+              <p class="text-xs text-slate-400 truncate">@${esc(m.nickname || m.fullName)} • Joined ${esc(m.joinDate)}${m.leaveDate ? ` • Left ${esc(m.leaveDate)}` : ''}</p>
             </div>
           </div>
           <div class="flex items-center gap-1.5">
@@ -1410,7 +1501,7 @@
       const dayList = summary.monthExp.filter(e => e.expenseDate === selectedCalDate);
       document.getElementById('calDayExpensesList').innerHTML = dayList.length === 0
         ? '<p class="text-xs text-slate-400 py-3">No expenses on this date.</p>'
-        : dayList.map(e => `<div class="py-2 flex justify-between text-sm"><span>${e.description || e.shopName || 'Market'} (${memMap.get(e.payerMemberId)})</span><strong>${formatMoney(e.totalAmountPoisha)}</strong></div>`).join('');
+        : dayList.map(e => `<div class="py-2 flex justify-between text-sm"><span>${esc(e.description || e.shopName || 'Market')} (${esc(memMap.get(e.payerMemberId))})</span><strong>${formatMoney(e.totalAmountPoisha)}</strong></div>`).join('');
     }
 
     function renderReports(summary) {
@@ -1423,7 +1514,7 @@
 
       document.getElementById('repMemberTable').innerHTML = summary.balances.map(b => `
         <tr>
-          <td class="py-2 font-semibold">${b.fullName}</td>
+          <td class="py-2 font-semibold">${esc(b.fullName)}</td>
           <td class="py-2 text-right">${formatMoney(b.paidPoisha)}</td>
           <td class="py-2 text-right">${formatMoney(b.sharePoisha)}</td>
           <td class="py-2 text-right">${formatMoney(b.paymentsMadePoisha)}</td>
@@ -1433,13 +1524,13 @@
 
       document.getElementById('repSettlements').innerHTML = summary.settlements.length === 0
         ? '<p class="text-xs text-emerald-600 font-semibold">All settled.</p>'
-        : summary.settlements.map(s => `<div class="p-2.5 rounded-lg flex justify-between text-sm" style="background: var(--green-soft);"><span><strong>${s.fromName}</strong> pays <strong>${s.toName}</strong></span><strong class="text-emerald-600">${formatMoney(s.amountPoisha)}</strong></div>`).join('');
+        : summary.settlements.map(s => `<div class="p-2.5 rounded-lg flex justify-between text-sm" style="background: var(--green-soft);"><span><strong>${esc(s.fromName)}</strong> pays <strong>${esc(s.toName)}</strong></span><strong class="text-emerald-600">${formatMoney(s.amountPoisha)}</strong></div>`).join('');
 
       const memMap = new Map(state.members.map(m => [m.id, m.nickname || m.fullName]));
       const repPayEl = document.getElementById('repPayments');
       repPayEl.innerHTML = summary.monthPay.length === 0
         ? '<p class="text-xs text-slate-400 py-2">No payments recorded this month.</p>'
-        : summary.monthPay.map(p => `<div class="py-2 flex items-center justify-between text-sm gap-2"><span>${p.paymentDate} • ${memMap.get(p.payerMemberId)} → ${memMap.get(p.receiverMemberId)} (${p.paymentMethod})</span><div class="flex items-center gap-2"><strong class="text-emerald-600">${formatMoney(p.amountPoisha)}</strong><button class="text-red-500 text-xs font-bold" data-del-pay="${p.id}">✕</button></div></div>`).join('');
+        : summary.monthPay.map(p => `<div class="py-2 flex items-center justify-between text-sm gap-2"><span>${esc(p.paymentDate)} • ${esc(memMap.get(p.payerMemberId))} → ${esc(memMap.get(p.receiverMemberId))} (${esc(p.paymentMethod)})</span><div class="flex items-center gap-2"><strong class="text-emerald-600">${formatMoney(p.amountPoisha)}</strong><button class="text-red-500 text-xs font-bold" data-del-pay="${esc(p.id)}">✕</button></div></div>`).join('');
       repPayEl.querySelectorAll('[data-del-pay]').forEach(btn => btn.addEventListener('click', () => {
         if (isMonthClosed(selectedMonthKey)) return showToast('Month is closed.');
         const deletedPay = state.payments.find(x => x.id === btn.dataset.delPay);
@@ -1457,7 +1548,7 @@
       document.getElementById('setCurrency').value = state.settings.currency;
       document.getElementById('setOwnerName').value = state.settings.ownerName;
       document.getElementById('lastBackupLabel').textContent = state.settings.lastBackupAt ? state.settings.lastBackupAt.slice(0, 19).replace('T', ' ') : 'Never';
-      document.getElementById('btnTogglePin').textContent = state.settings.pin ? 'Disable PIN' : 'Enable PIN';
+      document.getElementById('btnTogglePin').textContent = (state.settings.pinHash || state.settings.pin) ? 'Disable PIN' : 'Enable PIN';
     }
 
     // ==================== MODALS & ACTIONS ====================
@@ -1469,7 +1560,7 @@
       document.getElementById('expModalTitle').textContent = existing ? 'Edit Expense' : 'Add Expense';
 
       const sel = document.getElementById('expFormMember');
-      sel.innerHTML = state.members.map(m => `<option value="${m.id}">${m.fullName}</option>`).join('');
+      sel.innerHTML = state.members.map(m => `<option value="${esc(m.id)}">${esc(m.fullName)}</option>`).join('');
       sel.value = existing ? existing.payerMemberId : state.members[0].id;
 
       document.getElementById('expFormDate').value = existing ? existing.expenseDate : (presetDate || new Date().toISOString().slice(0, 10));
@@ -1483,7 +1574,7 @@
       ovCheck.checked = Boolean(existing?.isOverrideTotal);
       ovInput.value = existing?.isOverrideTotal ? (existing.totalAmountPoisha / 100).toFixed(2) : '';
       ovInput.classList.toggle('hidden', !ovCheck.checked);
-      draftReceiptUri = existing?.receiptUri || null;
+      draftReceiptUri = safeReceiptUri(existing?.receiptUri) || null;
       const prevImg = document.getElementById('expReceiptPreview');
       if (draftReceiptUri) { prevImg.src = draftReceiptUri; prevImg.classList.remove('hidden'); } else { prevImg.classList.add('hidden'); }
 
@@ -1493,7 +1584,7 @@
       document.getElementById('expCustomSplitBox').classList.toggle('hidden', !hasCustom);
       document.getElementById('expCustomSplitChecks').innerHTML = state.members.map(m => {
         const checked = !hasCustom || existing.splitMemberIds.includes(m.id);
-        return `<label class="flex items-center gap-1 text-xs px-2 py-1 rounded-lg border"><input type="checkbox" class="custom-split-cb" value="${m.id}" ${checked ? 'checked' : ''} /> ${m.nickname || m.fullName}</label>`;
+        return `<label class="flex items-center gap-1 text-xs px-2 py-1 rounded-lg border"><input type="checkbox" class="custom-split-cb" value="${esc(m.id)}" ${checked ? 'checked' : ''} /> ${esc(m.nickname || m.fullName)}</label>`;
       }).join('');
       setEntryMode(existing?.items?.length ? 'detailed' : 'quick');
       document.getElementById('itemRowsContainer').innerHTML = '';
@@ -1520,9 +1611,9 @@
       const row = document.createElement('div');
       row.className = 'grid grid-cols-12 gap-1.5 items-center item-row';
       row.innerHTML = `
-        <input type="text" placeholder="Item" value="${name}" class="input-field col-span-5 text-xs py-1.5 it-name" />
+        <input type="text" placeholder="Item" value="${esc(name)}" class="input-field col-span-5 text-xs py-1.5 it-name" />
         <input type="number" step="0.1" placeholder="Qty" value="${qty}" class="input-field col-span-2 text-xs py-1.5 it-qty" />
-        <input type="text" placeholder="Unit" value="${unit}" class="input-field col-span-2 text-xs py-1.5 it-unit" />
+        <input type="text" placeholder="Unit" value="${esc(unit)}" class="input-field col-span-2 text-xs py-1.5 it-unit" />
         <input type="number" step="0.01" placeholder="Price" value="${price}" class="input-field col-span-3 text-xs py-1.5 it-price" />
       `;
       row.querySelectorAll('input').forEach(inp => inp.addEventListener('input', recalcItemsTotal));
@@ -1557,7 +1648,7 @@
     function openPaymentModal(payerId = null, recvId = null, amt = '') {
       if (isMonthClosed(selectedMonthKey)) return showToast('Month is closed.');
       if (state.members.length < 2) return showToast('Need at least 2 members.');
-      const opts = state.members.map(m => `<option value="${m.id}">${m.fullName}</option>`).join('');
+      const opts = state.members.map(m => `<option value="${esc(m.id)}">${esc(m.fullName)}</option>`).join('');
       const pSel = document.getElementById('payFormPayer');
       const rSel = document.getElementById('payFormReceiver');
       pSel.innerHTML = opts; rSel.innerHTML = opts;
@@ -1579,15 +1670,14 @@
         const k = b.dataset.ck;
         if (k === '%') {
           try {
-            const v = Function(`"use strict"; return (${calcExpr})`)();
+            const v = safeEvalMath(calcExpr);
             calcExpr = String(Math.round((v / 100) * 10000) / 10000);
           } catch { calcExpr = 'Error'; }
         } else if (k === 'C') calcExpr = '0';
         else if (k === '⌫') calcExpr = calcExpr.length <= 1 ? '0' : calcExpr.slice(0, -1);
         else if (k === '=') {
           try {
-            if (!/^[0-9+\-*/.\s]+$/.test(calcExpr)) throw 0;
-            const res = Math.round(Function(`"use strict"; return (${calcExpr})`)() * 100) / 100;
+            const res = Math.round(safeEvalMath(calcExpr) * 100) / 100;
             document.getElementById('calcHistoryLine').textContent = `${calcExpr} = ${res}`;
             calcExpr = String(res);
           } catch { calcExpr = 'Error'; }
@@ -1818,14 +1908,14 @@
       ]), 'Monthly Summary');
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
         ['Member', 'Paid', 'Share', 'Payments Made', 'Net Balance'],
-        ...s.balances.map(b => [b.fullName, b.paidPoisha/100, b.sharePoisha/100, b.paymentsMadePoisha/100, b.netBalancePoisha/100])
+        ...s.balances.map(b => [safeSheetCell(b.fullName), b.paidPoisha/100, b.sharePoisha/100, b.paymentsMadePoisha/100, b.netBalancePoisha/100])
       ]), 'Member-wise Expenses');
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
         ['Date', 'Buyer', 'Amount', 'Description', 'Shop'],
-        ...s.monthExp.map(e => [e.expenseDate, memMap.get(e.payerMemberId), e.totalAmountPoisha/100, e.description||'', e.shopName||''])
+        ...s.monthExp.map(e => [safeSheetCell(e.expenseDate), safeSheetCell(memMap.get(e.payerMemberId)), e.totalAmountPoisha/100, safeSheetCell(e.description||''), safeSheetCell(e.shopName||'')])
       ]), 'Daily Expenses');
       const itemRows = [['Date', 'Item', 'Qty', 'Unit', 'Unit Price', 'Subtotal']];
-      s.monthExp.forEach(e => (e.items||[]).forEach(it => itemRows.push([e.expenseDate, it.itemName, it.quantity, it.unit, it.unitPricePoisha/100, it.subtotalPoisha/100])));
+      s.monthExp.forEach(e => (e.items||[]).forEach(it => itemRows.push([safeSheetCell(e.expenseDate), safeSheetCell(it.itemName), it.quantity, safeSheetCell(it.unit), it.unitPricePoisha/100, it.subtotalPoisha/100])));
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(itemRows), 'Item Details');
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
         ['Date', 'Payer', 'Receiver', 'Amount', 'Method'],
@@ -1839,16 +1929,37 @@
       showToast('Excel report downloaded');
     });
 
-    function downloadJsonBackup() {
+    async function downloadJsonBackup() {
       state.settings.lastBackupAt = new Date().toISOString();
       saveState();
-      const blob = new Blob([JSON.stringify({ app: 'MessMate', version: 1, exportedAt: state.settings.lastBackupAt, data: state }, null, 2)], { type: 'application/json' });
+      const exportData = {
+        members: state.members,
+        expenses: state.expenses,
+        payments: state.payments,
+        closedMonths: state.closedMonths,
+        settings: {
+          language: state.settings.language,
+          currency: state.settings.currency,
+          dark: state.settings.dark,
+          ownerName: state.settings.ownerName,
+          lastBackupAt: state.settings.lastBackupAt
+        }
+      };
+      const hash = await sha256Hex(JSON.stringify(exportData));
+      const payload = {
+        app: 'MessMate',
+        version: 2,
+        exportedAt: state.settings.lastBackupAt,
+        integrity: hash ? { alg: 'SHA-256', hash } : null,
+        data: exportData
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `messmate_backup_${new Date().toISOString().slice(0,10)}.json`;
       a.click();
       renderSettings();
-      showToast('JSON backup exported');
+      showToast('Signed JSON backup exported');
     }
     document.getElementById('btnExportJsonRep').addEventListener('click', downloadJsonBackup);
     document.getElementById('btnBackupJson').addEventListener('click', downloadJsonBackup);
@@ -1865,28 +1976,50 @@
     // Settings & PIN
     document.getElementById('setCurrency').addEventListener('change', (e) => { state.settings.currency = e.target.value; saveState(); renderAll(); });
     document.getElementById('setOwnerName').addEventListener('change', (e) => { state.settings.ownerName = e.target.value.trim() || 'Owner'; saveState(); });
+    let pinFailedAttempts = 0;
+    let pinLockoutUntil = 0;
     document.getElementById('btnTogglePin').addEventListener('click', () => {
-      if (state.settings.pin) {
-        state.settings.pin = null; saveState(); renderSettings(); showToast('PIN disabled');
+      if (state.settings.pinHash || state.settings.pin) {
+        state.settings.pin = null; state.settings.pinHash = null; saveState(); renderSettings(); showToast('PIN disabled');
       } else {
         document.getElementById('pinSetInput').value = '';
-        const m = document.getElementById('pinSetModal'); m.classList.remove('hidden'); m.classList.add('flex');
+        openModal('pinSetModal');
       }
     });
     document.getElementById('btnPinSetCancel').addEventListener('click', () => closeModal('pinSetModal'));
-    document.getElementById('btnPinSetSave').addEventListener('click', () => {
+    document.getElementById('btnPinSetSave').addEventListener('click', async () => {
       const pin = document.getElementById('pinSetInput').value;
       if (!/^\d{4}$/.test(pin)) return showToast('Enter 4 digits');
-      state.settings.pin = pin; saveState();
+      state.settings.pinHash = await hashPinSha256(pin);
+      state.settings.pin = null;
+      saveState();
       closeModal('pinSetModal');
-      renderSettings(); showToast('PIN lock enabled');
+      renderSettings(); showToast('PIN lock enabled (SHA-256)');
     });
-    document.getElementById('pinUnlockInput').addEventListener('input', (e) => {
+    document.getElementById('pinUnlockInput').addEventListener('input', async (e) => {
       if (e.target.value.length === 4) {
-        if (e.target.value === state.settings.pin) {
+        if (Date.now() < pinLockoutUntil) {
+          e.target.value = '';
+          return showToast('Too many attempts. Wait 30s.');
+        }
+        const entered = e.target.value;
+        const enteredHash = await hashPinSha256(entered);
+        const matches = state.settings.pinHash
+          ? enteredHash === state.settings.pinHash
+          : entered === state.settings.pin;
+        if (matches) {
+          pinFailedAttempts = 0;
+          if (!state.settings.pinHash && state.settings.pin) {
+            state.settings.pinHash = enteredHash; state.settings.pin = null; saveState();
+          }
           closeModal('lockOverlay');
           e.target.value = '';
         } else {
+          pinFailedAttempts++;
+          if (pinFailedAttempts >= 5) {
+            pinLockoutUntil = Date.now() + 30000;
+            document.getElementById('pinErrorMsg').textContent = 'Too many attempts. Locked for 30s.';
+          }
           document.getElementById('pinErrorMsg').classList.remove('hidden');
           e.target.value = '';
         }
@@ -1897,15 +2030,110 @@
       const file = e.target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = () => {
+      reader.onload = async () => {
         try {
-          const parsed = JSON.parse(reader.result);
-          if (parsed.app !== 'MessMate' || !parsed.data) throw new Error('Invalid MessMate backup');
-          openConfirm('Restore Backup?', 'This replaces current data with the backup file.', () => {
-            state = parsed.data; saveState(); renderAll(); showToast('Backup restored');
+          if (file.size > 10 * 1024 * 1024) throw new Error('Backup file too large (max 10MB)');
+          const parsed = safeJsonParse(String(reader.result || ''));
+          if (!parsed || typeof parsed !== 'object' || parsed.app !== 'MessMate' || !parsed.data || typeof parsed.data !== 'object') {
+            throw new Error('Invalid MessMate backup');
+          }
+          const d = parsed.data;
+          if (!Array.isArray(d.members) || !Array.isArray(d.expenses) || !Array.isArray(d.payments)) {
+            throw new Error('Corrupted backup structure');
+          }
+          if (d.members.length > 500 || d.expenses.length > 20000 || d.payments.length > 10000) {
+            throw new Error('Backup exceeds safe item limits');
+          }
+
+          let sigStatus = '⚠️ Unverified / Legacy file (no SHA-256 signature)';
+          if (parsed.integrity && parsed.integrity.alg === 'SHA-256' && typeof parsed.integrity.hash === 'string') {
+            const actualHash = await sha256Hex(JSON.stringify(d));
+            if (actualHash && actualHash === parsed.integrity.hash) {
+              sigStatus = '✅ Verified MessMate SHA-256 Signature (Untampered)';
+            } else if (actualHash) {
+              sigStatus = '🚨 WARNING: File was modified or tampered after export!';
+            }
+          }
+
+          const todayStr = new Date().toISOString().slice(0, 10);
+          const sanitizedMembers = d.members
+            .filter(m => m && typeof m === 'object')
+            .map(m => ({
+              id: cleanStr(m.id, 80) || uid('m'),
+              fullName: cleanStr(m.fullName, 100) || 'Member',
+              nickname: cleanStr(m.nickname, 40),
+              phone: cleanStr(m.phone, 30),
+              joinDate: validDate(m.joinDate, todayStr),
+              leaveDate: m.leaveDate ? validDate(m.leaveDate, null) : null,
+              isActive: Boolean(m.isActive),
+              notes: cleanStr(m.notes, 500)
+            }));
+
+          const sanitizedExpenses = d.expenses
+            .filter(ex => ex && typeof ex === 'object' && Number.isInteger(ex.totalAmountPoisha) && ex.totalAmountPoisha >= 0 && ex.totalAmountPoisha <= 1000000000)
+            .map(ex => ({
+              id: cleanStr(ex.id, 80) || uid('e'),
+              expenseDate: validDate(ex.expenseDate, todayStr),
+              payerMemberId: cleanStr(ex.payerMemberId, 80),
+              totalAmountPoisha: ex.totalAmountPoisha,
+              description: cleanStr(ex.description, 200),
+              shopName: cleanStr(ex.shopName, 100),
+              category: cleanStr(ex.category, 40) || 'Grocery',
+              notes: cleanStr(ex.notes, 500),
+              isOverrideTotal: Boolean(ex.isOverrideTotal),
+              receiptUri: safeReceiptUri(ex.receiptUri),
+              splitMemberIds: Array.isArray(ex.splitMemberIds) ? ex.splitMemberIds.slice(0, 500).map(id => cleanStr(id, 80)).filter(Boolean) : null,
+              items: Array.isArray(ex.items) ? ex.items.slice(0, 200).filter(it => it && typeof it === 'object').map(it => {
+                const qty = Number.isFinite(it.quantity) && it.quantity >= 0 && it.quantity <= 100000 ? it.quantity : 1;
+                const up = Number.isInteger(it.unitPricePoisha) && it.unitPricePoisha >= 0 && it.unitPricePoisha <= 1000000000 ? it.unitPricePoisha : 0;
+                const sub = Number.isInteger(it.subtotalPoisha) && it.subtotalPoisha >= 0 && it.subtotalPoisha <= 1000000000 ? it.subtotalPoisha : Math.round(qty * up);
+                return {
+                  itemName: cleanStr(it.itemName, 120) || 'Item',
+                  quantity: qty,
+                  unit: cleanStr(it.unit, 20) || 'pcs',
+                  unitPricePoisha: up,
+                  subtotalPoisha: sub
+                };
+              }) : []
+            }));
+
+          const sanitizedPayments = d.payments
+            .filter(p => p && typeof p === 'object' && Number.isInteger(p.amountPoisha) && p.amountPoisha > 0 && p.amountPoisha <= 1000000000)
+            .map(p => ({
+              id: cleanStr(p.id, 80) || uid('p'),
+              paymentDate: validDate(p.paymentDate, todayStr),
+              payerMemberId: cleanStr(p.payerMemberId, 80),
+              receiverMemberId: cleanStr(p.receiverMemberId, 80),
+              amountPoisha: p.amountPoisha,
+              paymentMethod: cleanStr(p.paymentMethod, 40) || 'Cash',
+              notes: cleanStr(p.notes, 500)
+            }));
+
+          const rawSet = (d.settings && typeof d.settings === 'object') ? d.settings : {};
+          const validCurrency = CURRENCIES[rawSet.currency] ? rawSet.currency : state.settings.currency;
+          const sanitized = {
+            members: sanitizedMembers,
+            expenses: sanitizedExpenses,
+            payments: sanitizedPayments,
+            closedMonths: Array.isArray(d.closedMonths) ? d.closedMonths.slice(0, 120).map(m => cleanStr(m, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)) : [],
+            settings: {
+              ...createEmptyState().settings,
+              language: rawSet.language === 'bn' ? 'bn' : 'en',
+              currency: validCurrency,
+              dark: Boolean(rawSet.dark),
+              ownerName: cleanStr(rawSet.ownerName, 80) || 'Owner',
+              pin: null,
+              pinHash: state.settings.pinHash || null,
+              lastBackupAt: cleanStr(rawSet.lastBackupAt, 40) || null
+            }
+          };
+
+          const summaryMsg = `${sigStatus} • Contains ${sanitized.members.length} members, ${sanitized.expenses.length} expenses, ${sanitized.payments.length} payments. Your current PIN lock stays unchanged.`;
+          openConfirm('Restore Sanitized Backup?', summaryMsg, () => {
+            state = sanitized; saveState(); renderAll(); showToast('Backup sanitized & restored safely');
           });
         } catch (err) {
-          showToast('Corrupted or invalid backup file');
+          showToast('Blocked unsafe or corrupted backup file');
         }
       };
       reader.readAsText(file);
@@ -1988,17 +2216,17 @@
 
     function shareAppWithFriends() {
       const appUrl = (location.protocol.startsWith('http') && !location.hostname.includes('localhost'))
-        ? location.href.split('#')[0]
+        ? location.href.split('#')[0].replace(/index\.html$/, '')
         : 'https://livemilon1996.github.io/MessMate/';
-      const shareText = state.settings.language === 'bn'
-        ? `মেসের প্রতিদিনের বাজার ও হিসাব সহজে রাখার ফ্রি অ্যাপ MessMate ব্যবহার করে দেখতে পারো:\n${appUrl}`
-        : `Track your mess grocery expenses and monthly settlements easily with MessMate (100% free, local storage):\n${appUrl}`;
+      const pitch = state.settings.language === 'bn'
+        ? 'মেসের প্রতিদিনের বাজার ও হিসাব সহজে রাখার ফ্রি অ্যাপ MessMate ব্যবহার করে দেখতে পারো:'
+        : 'Track your mess grocery expenses and monthly settlements easily with MessMate (100% free):';
       if (navigator.share) {
-        navigator.share({ title: 'MessMate – Mess Expense Manager', text: shareText, url: appUrl }).catch(() => {});
+        navigator.share({ title: 'MessMate – Personal Mess Expense Manager', text: pitch, url: appUrl }).catch(() => {});
       } else if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(shareText).then(() => showToast('App link copied to share!')).catch(() => fallbackCopy(shareText));
+        navigator.clipboard.writeText(`${pitch}\n${appUrl}`).then(() => showToast('App link copied to share!')).catch(() => fallbackCopy(`${pitch}\n${appUrl}`));
       } else {
-        fallbackCopy(shareText);
+        fallbackCopy(`${pitch}\n${appUrl}`);
       }
     }
     document.getElementById('btnDrawerShareApp').addEventListener('click', () => { closeSideDrawer(); shareAppWithFriends(); });
@@ -2012,7 +2240,7 @@
 
     // Init
     initCalculator();
-    if (state.settings.pin) {
+    if (state.settings.pinHash || state.settings.pin) {
       const lo = document.getElementById('lockOverlay');
       lo.classList.remove('hidden'); lo.classList.add('flex');
     }
