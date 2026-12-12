@@ -84,20 +84,25 @@
 
   <!-- Top App Bar -->
   <header class="sticky top-0 z-30 no-print text-white shadow-md" style="background-color: #0F1E36;">
-    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center font-extrabold text-white shadow">M</div>
-        <div>
-          <h1 class="text-lg font-extrabold leading-tight tracking-tight" data-i18n="appName">MessMate</h1>
-          <p class="text-[11px] text-slate-300" data-i18n="appSubtitle">Personal Mess Expense Manager</p>
-        </div>
+    <div class="max-w-6xl mx-auto px-3 sm:px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <button id="btnOpenDrawer" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 transition" title="Menu">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        <button id="btnGoHome" class="flex items-center gap-2.5 text-left">
+          <div class="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center font-extrabold text-white shadow">M</div>
+          <div>
+            <h1 class="text-base sm:text-lg font-extrabold leading-tight tracking-tight" data-i18n="appName">MessMate</h1>
+            <p id="headerSectionLabel" class="text-[11px] text-emerald-300 font-semibold" data-i18n="tabDashboard">Dashboard</p>
+          </div>
+        </button>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1.5">
         <button id="btnHelpTop" class="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition" title="Guide & Safety">
           <i data-lucide="help-circle" class="w-4 h-4"></i>
         </button>
-        <button id="btnCalcTop" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center gap-1.5 transition" title="Calculator">
+        <button id="btnCalcTop" class="p-2 sm:px-2.5 sm:py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center gap-1.5 transition" title="Calculator">
           <i data-lucide="calculator" class="w-4 h-4"></i>
           <span class="hidden sm:inline" data-i18n="calculator">Calculator</span>
         </button>
@@ -109,29 +114,49 @@
         </button>
       </div>
     </div>
+  </header>
 
-    <!-- Navigation Tabs -->
-    <nav class="max-w-6xl mx-auto px-2 sm:px-4 flex overflow-x-auto gap-1 border-t border-white/10">
-      <button data-tab="dashboard" class="nav-tab px-3 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-emerald-400 text-white whitespace-nowrap flex items-center gap-1.5">
+  <!-- Slide-out Side Navigation Drawer -->
+  <div id="sideDrawerBackdrop" class="fixed inset-0 z-40 hidden bg-black/50 no-print"></div>
+  <aside id="sideDrawer" class="fixed top-0 left-0 bottom-0 z-50 w-72 max-w-[82vw] -translate-x-full transition-transform duration-200 flex flex-col no-print shadow-2xl" style="background-color: var(--surface); border-right: 1px solid var(--border);">
+    <div class="p-4 text-white flex items-center justify-between" style="background-color: #0F1E36;">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center font-extrabold">M</div>
+        <div>
+          <p class="font-extrabold text-base" data-i18n="appName">MessMate</p>
+          <p class="text-[11px] text-slate-300" data-i18n="appSubtitle">Personal Mess Expense Manager</p>
+        </div>
+      </div>
+      <button id="btnCloseDrawer" class="p-1.5 rounded-lg hover:bg-white/10"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+
+    <nav class="flex-1 p-3 space-y-1 overflow-y-auto">
+      <button data-tab="dashboard" class="nav-tab w-full px-3.5 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-3 bg-emerald-600 text-white transition">
         <i data-lucide="layout-dashboard" class="w-4 h-4"></i><span data-i18n="tabDashboard">Dashboard</span>
       </button>
-      <button data-tab="expenses" class="nav-tab px-3 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap flex items-center gap-1.5">
+      <button data-tab="expenses" class="nav-tab w-full px-3.5 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-3 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
         <i data-lucide="receipt" class="w-4 h-4"></i><span data-i18n="tabExpenses">Expenses</span>
       </button>
-      <button data-tab="members" class="nav-tab px-3 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap flex items-center gap-1.5">
+      <button data-tab="members" class="nav-tab w-full px-3.5 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-3 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
         <i data-lucide="users" class="w-4 h-4"></i><span data-i18n="tabMembers">Members</span>
       </button>
-      <button data-tab="calendar" class="nav-tab px-3 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap flex items-center gap-1.5">
+      <button data-tab="calendar" class="nav-tab w-full px-3.5 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-3 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
         <i data-lucide="calendar-days" class="w-4 h-4"></i><span data-i18n="tabCalendar">Calendar</span>
       </button>
-      <button data-tab="reports" class="nav-tab px-3 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap flex items-center gap-1.5">
+      <button data-tab="reports" class="nav-tab w-full px-3.5 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-3 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
         <i data-lucide="file-bar-chart" class="w-4 h-4"></i><span data-i18n="tabReports">Reports</span>
       </button>
-      <button data-tab="settings" class="nav-tab px-3 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap flex items-center gap-1.5">
+      <button data-tab="settings" class="nav-tab w-full px-3.5 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-3 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
         <i data-lucide="settings" class="w-4 h-4"></i><span data-i18n="tabSettings">Settings</span>
       </button>
     </nav>
-  </header>
+
+    <div class="p-3 border-t border-slate-200 dark:border-slate-700 space-y-1.5">
+      <button id="btnDrawerHelp" class="w-full px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2 hover:bg-slate-100 dark:hover:bg-slate-800">
+        <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i><span data-i18n="helpGuideTitle">Data Safety & Usage Guide</span>
+      </button>
+    </div>
+  </aside>
 
   <!-- Month Selector Bar -->
   <div class="max-w-6xl mx-auto px-4 pt-4 no-print" id="monthBarWrap">
@@ -673,28 +698,28 @@
   <div id="helpModal" class="fixed inset-0 z-50 hidden bg-black/60 items-center justify-center p-4 overflow-y-auto">
     <div class="card w-full max-w-lg p-5 shadow-2xl my-auto max-h-[90vh] overflow-y-auto space-y-3">
       <div class="flex items-center justify-between">
-        <h3 class="text-lg font-bold flex items-center gap-2"><i data-lucide="shield-check" class="w-5 h-5 text-emerald-600"></i> Data Safety & Usage Guide</h3>
+        <h3 class="text-lg font-bold flex items-center gap-2"><i data-lucide="shield-check" class="w-5 h-5 text-emerald-600"></i> <span data-i18n="helpGuideTitle">Data Safety & Usage Guide</span></h3>
         <button id="btnCloseHelpModal" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <div class="text-xs sm:text-sm space-y-2.5 leading-relaxed">
         <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700">
-          <p class="font-bold text-emerald-600 mb-1">1. ডেটা কোথায় সেভ হয়? (Where Data Lives)</p>
-          <p>আপনার সব হিসাব ফোনের ব্রাউজারের <strong>localStorage</strong>-এ সেভ থাকে। কোনো সার্ভার বা ইন্টারনেট ডেটাবেস ব্যবহার হয় না।</p>
+          <p class="font-bold text-emerald-600 mb-1" data-i18n="help1Title">1. Where Your Data Is Stored</p>
+          <p data-i18n="help1Body">All records are saved locally inside your browser's localStorage on this device. No external server or cloud database is used.</p>
         </div>
         <div class="p-3 rounded-xl border border-amber-300 bg-amber-50/60 dark:bg-amber-950/30">
-          <p class="font-bold text-amber-600 mb-1">2. সতর্কতা (Avoid Data Loss)</p>
-          <p>ব্রাউজারের <strong>Cookies and site data</strong> ক্লিয়ার করলে বা ব্রাউজার আনইনস্টল করলে ডেটা মুছে যাবে। ইনকগনিটো (Private) মোডে ব্যবহার করবেন না।</p>
+          <p class="font-bold text-amber-600 mb-1" data-i18n="help2Title">2. How to Avoid Losing Data</p>
+          <p data-i18n="help2Body">Clearing browser "Cookies and site data", uninstalling the browser, or using Incognito/Private mode will erase your saved data.</p>
         </div>
         <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700">
-          <p class="font-bold mb-1">3. নিরাপদ ব্যাকআপ (JSON Backup)</p>
-          <p>প্রতি সপ্তাহে বা মাস শেষে <strong>Settings → Export Full Backup (JSON)</strong> দিয়ে ফাইলটি ফোনের Downloads ফোল্ডারে সেভ রাখুন। প্রয়োজনে যেকোনো সময় <strong>Restore</strong> করতে পারবেন।</p>
+          <p class="font-bold mb-1" data-i18n="help3Title">3. Safe JSON Backups</p>
+          <p data-i18n="help3Body">Every week or at month-end, go to Settings → Export Full Backup (JSON) to save a copy in your Downloads folder. You can restore it anytime.</p>
         </div>
         <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700">
-          <p class="font-bold mb-1">4. মেসমেটদের সাথে শেয়ার (Sharing)</p>
-          <p>আপনার পার্টনার একই লিংকে ঢুকলে আপনার ডেটা দেখবেন না। হিসাব দেখাতে Dashboard বা Reports থেকে <strong>Copy / Print PDF / Export Excel</strong> ব্যবহার করে WhatsApp-এ পাঠান।</p>
+          <p class="font-bold mb-1" data-i18n="help4Title">4. Sharing With Messmates</p>
+          <p data-i18n="help4Body">Other people opening this link will not see your local data. Use Copy, Print/PDF, or Export Excel on Dashboard/Reports to share via WhatsApp.</p>
         </div>
       </div>
-      <button id="btnOkHelpModal" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">Got It</button>
+      <button id="btnOkHelpModal" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm" data-i18n="gotIt">Got It</button>
     </div>
   </div>
 
@@ -725,7 +750,23 @@
         paymentHistory: 'Payment History', preferences: 'Preferences', currency: 'Currency',
         ownerName: 'App Owner Name', pinLock: '4-Digit PIN Lock', backupRestore: 'Backup & Restore',
         clear: 'Clear', monthClosedBanner: 'This month is closed. Reopen it in Reports to make edits.',
-        lockTitle: 'MessMate Locked', enterPin: 'Enter your 4-digit PIN'
+        backupReminderText: 'Backup reminder: Save a JSON backup to protect your local data.',
+        lockTitle: 'MessMate Locked', enterPin: 'Enter your 4-digit PIN',
+        helpGuideTitle: 'Data Safety & Usage Guide', gotIt: 'Got It',
+        help1Title: '1. Where Your Data Is Stored',
+        help1Body: "All records are saved locally inside your browser's localStorage on this device. No external server or cloud database is used.",
+        help2Title: '2. How to Avoid Losing Data',
+        help2Body: 'Clearing browser "Cookies and site data", uninstalling the browser, or using Incognito/Private mode will erase your saved data.',
+        help3Title: '3. Safe JSON Backups',
+        help3Body: 'Every week or at month-end, go to Settings → Export Full Backup (JSON) to save a copy in your Downloads folder. You can restore it anytime.',
+        help4Title: '4. Sharing With Messmates',
+        help4Body: 'Other people opening this link will not see your local data. Use Copy, Print/PDF, or Export Excel on Dashboard/Reports to share via WhatsApp.',
+        settled: 'All Settled', outstanding: 'Outstanding', receives: 'Receives', owes: 'Owes', even: 'Settled',
+        paidLbl: 'Paid', shareLbl: 'Share', allSettledMsg: 'All balances are settled.',
+        noMembersMsg: 'No mess members added yet. Add your members to begin tracking.',
+        addFirstMemberBtn: '+ Add First Member', noExpensesMonth: 'No expenses recorded for this month yet.',
+        settleBtn: 'Settle', editBtn: 'Edit', archiveBtn: 'Archive', restoreBtn: 'Restore',
+        closeMonth: 'Close Month', reopenMonth: 'Reopen Month'
       },
       bn: {
         appName: 'মেসমেট (MessMate)', appSubtitle: 'ব্যক্তিগত মেস খরচ ব্যবস্থাপক',
@@ -742,7 +783,23 @@
         paymentHistory: 'পেমেন্ট ইতিহাস', preferences: 'পছন্দসমূহ', currency: 'মুদ্রা',
         ownerName: 'মালিকের নাম', pinLock: '৪-সংখ্যার পিন লক', backupRestore: 'ব্যাকআপ ও রিস্টোর',
         clear: 'মুছুন', monthClosedBanner: 'এই মাসটি বন্ধ আছে। সম্পাদনার জন্য রিপোর্ট থেকে খুলুন।',
-        lockTitle: 'মেসমেট লক করা আছে', enterPin: 'আপনার ৪-সংখ্যার পিন দিন'
+        backupReminderText: 'ব্যাকআপ রিমাইন্ডার: আপনার ডেটা নিরাপদ রাখতে একটি JSON ব্যাকআপ সেভ করুন।',
+        lockTitle: 'মেসমেট লক করা আছে', enterPin: 'আপনার ৪-সংখ্যার পিন দিন',
+        helpGuideTitle: 'ডেটা নিরাপত্তা ও ব্যবহারের নিয়ম', gotIt: 'বুঝেছি',
+        help1Title: '১. ডেটা কোথায় সেভ হয়?',
+        help1Body: 'আপনার সব হিসাব এই ডিভাইসের ব্রাউজারের localStorage-এ সেভ থাকে। কোনো সার্ভার বা অনলাইন ডেটাবেস ব্যবহার হয় না।',
+        help2Title: '২. ডেটা হারানো এড়াতে সতর্কতা',
+        help2Body: 'ব্রাউজারের "Cookies and site data" ক্লিয়ার করলে, ব্রাউজার আনইনস্টল করলে বা Incognito/Private মোডে ব্যবহার করলে ডেটা মুছে যাবে।',
+        help3Title: '৩. নিরাপদ JSON ব্যাকআপ',
+        help3Body: 'প্রতি সপ্তাহে বা মাস শেষে Settings → Export Full Backup (JSON) দিয়ে ফাইলটি Downloads ফোল্ডারে সেভ রাখুন। যেকোনো সময় Restore করতে পারবেন।',
+        help4Title: '৪. মেসমেটদের সাথে শেয়ার',
+        help4Body: 'অন্য কেউ এই লিংকে ঢুকলে আপনার ডেটা দেখবেন না। হিসাব দেখাতে Dashboard বা Reports থেকে Copy, Print/PDF বা Export Excel ব্যবহার করে WhatsApp-এ পাঠান।',
+        settled: 'সব পরিশোধিত', outstanding: 'বকেয়া আছে', receives: 'পাবেন', owes: 'দিবেন', even: 'সমান',
+        paidLbl: 'দিয়েছেন', shareLbl: 'ভাগ', allSettledMsg: 'সব হিসাব পরিশোধিত আছে।',
+        noMembersMsg: 'এখনও কোনো মেস সদস্য যোগ করা হয়নি। হিসাব শুরু করতে সদস্য যোগ করুন।',
+        addFirstMemberBtn: '+ প্রথম সদস্য যোগ করুন', noExpensesMonth: 'এই মাসে কোনো খরচ যুক্ত করা হয়নি।',
+        settleBtn: 'পরিশোধ', editBtn: 'সম্পাদনা', archiveBtn: 'আর্কাইভ', restoreBtn: 'সক্রিয় করুন',
+        closeMonth: 'মাস বন্ধ করুন', reopenMonth: 'মাস পুনরায় খুলুন'
       }
     };
 
@@ -988,21 +1045,22 @@
       document.getElementById('kpiAvgShare').textContent = formatMoney(summary.avgSharePoisha);
       document.getElementById('kpiHighestSpender').textContent = summary.highestSpender ? summary.highestSpender.nickname : '—';
       const badge = document.getElementById('kpiStatusBadge');
-      badge.textContent = summary.isSettled ? 'All Settled' : 'Outstanding';
+      const tr = I18N[state.settings.language] || I18N.en;
+      badge.textContent = summary.isSettled ? tr.settled : tr.outstanding;
       badge.className = `px-3 py-1 rounded-full text-xs font-bold text-white ${summary.isSettled ? 'bg-emerald-600' : 'bg-amber-500'}`;
 
       const balEl = document.getElementById('dashBalancesList');
       balEl.innerHTML = state.members.length === 0
-        ? '<div class="py-4 text-center space-y-2"><p class="text-xs text-slate-400">No mess members added yet. Add your members to begin tracking.</p><button id="btnDashAddFirstMember" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">+ Add First Member</button></div>'
+        ? `<div class="py-4 text-center space-y-2"><p class="text-xs text-slate-400">${tr.noMembersMsg}</p><button id="btnDashAddFirstMember" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">${tr.addFirstMemberBtn}</button></div>`
         : summary.balances.length === 0
-        ? '<p class="text-xs text-slate-400 py-4">No expenses recorded for this month yet.</p>'
+        ? `<p class="text-xs text-slate-400 py-4">${tr.noExpensesMonth}</p>`
         : summary.balances.map((b, i) => {
             const cls = b.netBalancePoisha > 0 ? 'text-emerald-600' : b.netBalancePoisha < 0 ? 'text-red-500' : 'text-slate-400';
-            const lbl = b.netBalancePoisha > 0 ? 'Receives' : b.netBalancePoisha < 0 ? 'Owes' : 'Settled';
+            const lbl = b.netBalancePoisha > 0 ? tr.receives : b.netBalancePoisha < 0 ? tr.owes : tr.even;
             return `<div class="py-2.5 flex items-center justify-between">
               <div>
                 <p class="font-bold text-sm">${b.fullName} ${i === 0 && b.paidPoisha > 0 ? '👑' : ''}</p>
-                <p class="text-xs text-slate-400">Paid: ${formatMoney(b.paidPoisha)} • Share: ${formatMoney(b.sharePoisha)}</p>
+                <p class="text-xs text-slate-400">${tr.paidLbl}: ${formatMoney(b.paidPoisha)} • ${tr.shareLbl}: ${formatMoney(b.sharePoisha)}</p>
               </div>
               <div class="text-right">
                 <p class="font-extrabold text-sm ${cls}">${formatMoney(b.netBalancePoisha, true)}</p>
@@ -1016,7 +1074,7 @@
 
       const setEl = document.getElementById('dashSettlementList');
       setEl.innerHTML = summary.settlements.length === 0
-        ? '<p class="text-xs font-semibold text-emerald-600 py-3">All balances are settled.</p>'
+        ? `<p class="text-xs font-semibold text-emerald-600 py-3">${tr.allSettledMsg}</p>`
         : summary.settlements.map(s => `
           <div class="p-3 rounded-xl flex items-center justify-between" style="background-color: var(--green-soft);">
             <div>
@@ -1024,7 +1082,7 @@
               <p class="text-sm font-extrabold text-emerald-600">${formatMoney(s.amountPoisha)}</p>
             </div>
             <button data-settle-from="${s.fromId}" data-settle-to="${s.toId}" data-settle-amt="${(s.amountPoisha/100).toFixed(2)}"
-              class="btn-settle-quick px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">Settle</button>
+              class="btn-settle-quick px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">${tr.settleBtn}</button>
           </div>
         `).join('');
 
@@ -1311,7 +1369,8 @@
     function renderReports(summary) {
       const closed = isMonthClosed(selectedMonthKey);
       document.getElementById('reportStatusChip').textContent = closed ? 'CLOSED' : 'OPEN';
-      document.getElementById('closeReopenLabel').textContent = closed ? 'Reopen Month' : 'Close Month';
+      const trR = I18N[state.settings.language] || I18N.en;
+      document.getElementById('closeReopenLabel').textContent = closed ? trR.reopenMonth : trR.closeMonth;
       document.getElementById('repMonthSubtitle').textContent = formatMonthName(selectedMonthKey);
       document.getElementById('repTotalAmt').textContent = formatMoney(summary.totalPoisha);
 
@@ -1493,19 +1552,40 @@
     }
 
     // ==================== EVENT WIRING ====================
-    document.querySelectorAll('.nav-tab').forEach(btn => {
-      btn.addEventListener('click', () => {
-        currentTab = btn.dataset.tab;
-        document.querySelectorAll('.nav-tab').forEach(b => {
-          const active = b.dataset.tab === currentTab;
-          b.classList.toggle('border-emerald-400', active);
-          b.classList.toggle('border-transparent', !active);
-          b.classList.toggle('text-white', active);
-          b.classList.toggle('text-slate-300', !active);
-        });
-        document.querySelectorAll('.tab-view').forEach(v => v.classList.toggle('hidden', v.id !== `view-${currentTab}`));
-        document.getElementById('monthBarWrap').classList.toggle('hidden', currentTab === 'members' || currentTab === 'settings');
+    function openSideDrawer() {
+      document.getElementById('sideDrawerBackdrop').classList.remove('hidden');
+      document.getElementById('sideDrawer').classList.remove('-translate-x-full');
+    }
+    function closeSideDrawer() {
+      document.getElementById('sideDrawerBackdrop').classList.add('hidden');
+      document.getElementById('sideDrawer').classList.add('-translate-x-full');
+    }
+    function switchTab(tabName) {
+      currentTab = tabName;
+      document.querySelectorAll('.nav-tab').forEach(b => {
+        const active = b.dataset.tab === currentTab;
+        b.classList.toggle('bg-emerald-600', active);
+        b.classList.toggle('text-white', active);
       });
+      document.querySelectorAll('.tab-view').forEach(v => v.classList.toggle('hidden', v.id !== `view-${currentTab}`));
+      document.getElementById('monthBarWrap').classList.toggle('hidden', currentTab === 'members' || currentTab === 'settings');
+      const keyMap = { dashboard: 'tabDashboard', expenses: 'tabExpenses', members: 'tabMembers', calendar: 'tabCalendar', reports: 'tabReports', settings: 'tabSettings' };
+      const lbl = document.getElementById('headerSectionLabel');
+      lbl.setAttribute('data-i18n', keyMap[currentTab] || 'tabDashboard');
+      const dict = I18N[state.settings.language] || I18N.en;
+      lbl.textContent = dict[keyMap[currentTab]] || currentTab;
+      closeSideDrawer();
+    }
+    document.getElementById('btnOpenDrawer').addEventListener('click', openSideDrawer);
+    document.getElementById('btnCloseDrawer').addEventListener('click', closeSideDrawer);
+    document.getElementById('sideDrawerBackdrop').addEventListener('click', closeSideDrawer);
+    document.getElementById('btnGoHome').addEventListener('click', () => switchTab('dashboard'));
+    document.getElementById('btnDrawerHelp').addEventListener('click', () => {
+      closeSideDrawer();
+      openModal('helpModal');
+    });
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
 
     document.getElementById('btnPrevMonth').addEventListener('click', () => {
