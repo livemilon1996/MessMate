@@ -452,8 +452,11 @@
             <button id="btnBackupJson" class="w-full py-2 rounded-xl text-white text-sm font-bold" style="background-color: #0F1E36;">
               Export Full Backup (JSON)
             </button>
+            <button id="btnShareJsonBackup" class="w-full py-2 rounded-xl border border-sky-500 text-sky-600 dark:text-sky-400 text-sm font-bold flex items-center justify-center gap-1.5">
+              <i data-lucide="share-2" class="w-4 h-4"></i><span>Share Backup to Members (.json)</span>
+            </button>
             <label class="w-full py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold text-center cursor-pointer">
-              Restore from JSON Backup
+              Restore / Sync from JSON Backup
               <input id="inputRestoreJson" type="file" accept=".json,application/json" class="hidden" />
             </label>
             <div class="pt-2">
@@ -707,8 +710,9 @@
     <div class="card w-full max-w-sm p-5 shadow-2xl">
       <h3 id="confirmTitle" class="font-bold text-base mb-1">Confirm</h3>
       <p id="confirmMessage" class="text-sm text-slate-500 dark:text-slate-300 mb-4"></p>
-      <div class="flex justify-end gap-2">
+      <div class="flex flex-wrap justify-end gap-2">
         <button id="btnConfirmCancel" class="px-4 py-2 rounded-xl border text-xs font-bold">Cancel</button>
+        <button id="btnConfirmMerge" class="hidden px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold">Smart Merge</button>
         <button id="btnConfirmOk" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Confirm</button>
       </div>
     </div>
@@ -1119,14 +1123,23 @@
       toastTimer = setTimeout(() => el.classList.add('hidden'), onUndo ? 5000 : 2600);
     }
 
-    function openConfirm(title, msg, onOk) {
+    function openConfirm(title, msg, onOk, onMerge = null, okLabel = 'Confirm', mergeLabel = 'Smart Merge') {
       document.getElementById('confirmTitle').textContent = title;
       document.getElementById('confirmMessage').textContent = msg;
-      openModal('confirmModal');
       const okBtn = document.getElementById('btnConfirmOk');
+      const mergeBtn = document.getElementById('btnConfirmMerge');
       const cancelBtn = document.getElementById('btnConfirmCancel');
+      okBtn.textContent = okLabel;
+      if (typeof onMerge === 'function') {
+        mergeBtn.textContent = mergeLabel;
+        mergeBtn.classList.remove('hidden');
+      } else {
+        mergeBtn.classList.add('hidden');
+      }
+      openModal('confirmModal');
       const close = () => closeModal('confirmModal');
       okBtn.onclick = () => { close(); onOk(); };
+      mergeBtn.onclick = () => { close(); if (onMerge) onMerge(); };
       cancelBtn.onclick = close;
     }
 
@@ -1929,7 +1942,7 @@
       showToast('Excel report downloaded');
     });
 
-    async function downloadJsonBackup() {
+    async function buildSignedBackupPayload() {
       state.settings.lastBackupAt = new Date().toISOString();
       saveState();
       const exportData = {
@@ -1946,13 +1959,17 @@
         }
       };
       const hash = await sha256Hex(JSON.stringify(exportData));
-      const payload = {
+      return {
         app: 'MessMate',
         version: 2,
         exportedAt: state.settings.lastBackupAt,
         integrity: hash ? { alg: 'SHA-256', hash } : null,
         data: exportData
       };
+    }
+
+    async function downloadJsonBackup() {
+      const payload = await buildSignedBackupPayload();
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -1961,8 +1978,37 @@
       renderSettings();
       showToast('Signed JSON backup exported');
     }
+
+    async function shareJsonBackup() {
+      const payload = await buildSignedBackupPayload();
+      const jsonStr = JSON.stringify(payload, null, 2);
+      const filename = `messmate_sync_${new Date().toISOString().slice(0,10)}.json`;
+      const file = new File([jsonStr], filename, { type: 'application/json' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            title: 'MessMate Verified Backup',
+            text: 'Open MessMate -> Settings -> Restore / Sync from JSON Backup and select this file to sync.',
+            files: [file]
+          });
+          renderSettings();
+          showToast('Backup shared with members');
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(file);
+      a.download = filename;
+      a.click();
+      renderSettings();
+      showToast('File downloaded — send it to members via WhatsApp/Telegram');
+    }
+
     document.getElementById('btnExportJsonRep').addEventListener('click', downloadJsonBackup);
     document.getElementById('btnBackupJson').addEventListener('click', downloadJsonBackup);
+    document.getElementById('btnShareJsonBackup').addEventListener('click', shareJsonBackup);
 
     document.getElementById('btnCloseReopenMonth').addEventListener('click', () => {
       const closed = isMonthClosed(selectedMonthKey);
@@ -2128,10 +2174,28 @@
             }
           };
 
-          const summaryMsg = `${sigStatus} • Contains ${sanitized.members.length} members, ${sanitized.expenses.length} expenses, ${sanitized.payments.length} payments. Your current PIN lock stays unchanged.`;
-          openConfirm('Restore Sanitized Backup?', summaryMsg, () => {
-            state = sanitized; saveState(); renderAll(); showToast('Backup sanitized & restored safely');
-          });
+          const mergeById = (existingArr, incomingArr) => {
+            const map = new Map(existingArr.map(item => [item.id, item]));
+            incomingArr.forEach(item => map.set(item.id, item));
+            return Array.from(map.values());
+          };
+          const summaryMsg = `${sigStatus} • Contains ${sanitized.members.length} members, ${sanitized.expenses.length} expenses, ${sanitized.payments.length} payments. Choose "Smart Merge" to sync updates by ID, or "Replace All" to overwrite.`;
+          openConfirm(
+            'Restore or Sync Backup?',
+            summaryMsg,
+            () => {
+              state = sanitized; saveState(); renderAll(); showToast('Backup restored (Replaced All)');
+            },
+            () => {
+              state.members = mergeById(state.members, sanitized.members);
+              state.expenses = mergeById(state.expenses, sanitized.expenses);
+              state.payments = mergeById(state.payments, sanitized.payments);
+              state.closedMonths = Array.from(new Set([...state.closedMonths, ...sanitized.closedMonths]));
+              saveState(); renderAll(); showToast('Smart Merge sync complete');
+            },
+            'Replace All',
+            'Smart Merge'
+          );
         } catch (err) {
           showToast('Blocked unsafe or corrupted backup file');
         }
