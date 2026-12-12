@@ -1710,8 +1710,12 @@
       document.getElementById('sideDrawerBackdrop').classList.add('hidden');
       document.getElementById('sideDrawer').classList.add('-translate-x-full');
     }
+    const VALID_TABS = ['dashboard', 'expenses', 'members', 'calendar', 'reports', 'settings'];
     function switchTab(tabName) {
+      if (!VALID_TABS.includes(tabName)) tabName = 'dashboard';
       currentTab = tabName;
+      try { localStorage.setItem('messmate_active_tab', currentTab); } catch {}
+      try { history.replaceState(null, '', '#' + currentTab); } catch {}
       document.querySelectorAll('.nav-tab').forEach(b => {
         const active = b.dataset.tab === currentTab;
         b.classList.toggle('bg-emerald-600', active);
@@ -2308,7 +2312,14 @@
       const lo = document.getElementById('lockOverlay');
       lo.classList.remove('hidden'); lo.classList.add('flex');
     }
-    renderAll();
+    let initialTab = 'dashboard';
+    try {
+      const hashTab = location.hash.replace('#', '').trim();
+      const storedTab = localStorage.getItem('messmate_active_tab') || '';
+      if (VALID_TABS.includes(hashTab)) initialTab = hashTab;
+      else if (VALID_TABS.includes(storedTab)) initialTab = storedTab;
+    } catch {}
+    switchTab(initialTab);
   </script>
 </body>
 </html>
