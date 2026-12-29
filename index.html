@@ -1063,6 +1063,7 @@
       });
 
       let totalPoisha = 0;
+      let remOffset = 0;
       monthExp.forEach(e => {
         totalPoisha += e.totalAmountPoisha;
         paid.set(e.payerMemberId, (paid.get(e.payerMemberId) || 0) + e.totalAmountPoisha);
@@ -1076,11 +1077,17 @@
           if (p) act = [p];
         }
         if (act.length > 0) {
-          const shares = divideEqually(e.totalAmountPoisha, act.length);
+          const base = Math.trunc(e.totalAmountPoisha / act.length);
+          const rem = e.totalAmountPoisha - base * act.length;
           act.forEach((m, i) => {
-            share.set(m.id, (share.get(m.id) || 0) + shares[i]);
+            share.set(m.id, (share.get(m.id) || 0) + base);
             involved.add(m.id);
           });
+          for (let r = 0; r < Math.abs(rem); r++) {
+            const target = act[(remOffset + r) % act.length];
+            share.set(target.id, (share.get(target.id) || 0) + (rem >= 0 ? 1 : -1));
+          }
+          if (rem !== 0) remOffset = (remOffset + Math.abs(rem)) % act.length;
         }
       });
 
@@ -1327,7 +1334,7 @@
             return `<div class="py-2.5 flex items-center justify-between">
               <div>
                 <p class="font-bold text-sm">${esc(b.fullName)} ${i === 0 && b.paidPoisha > 0 ? '👑' : ''}</p>
-                <p class="text-xs text-slate-400">${tr.paidLbl}: ${formatMoneyHtml(b.paidPoisha)} • ${tr.shareLbl}: ${formatMoneyHtml(b.sharePoisha)}</p>
+                <p class="text-xs text-slate-400">${tr.paidLbl}: ${formatMoneyHtml(b.paidPoisha)} • ${tr.shareLbl}: ${formatMoneyHtml(b.sharePoisha)}${b.paymentsMadePoisha > 0 ? ` • +Pay: ${formatMoneyHtml(b.paymentsMadePoisha)}` : ''}${b.paymentsReceivedPoisha > 0 ? ` • -Recv: ${formatMoneyHtml(b.paymentsReceivedPoisha)}` : ''}</p>
               </div>
               <div class="text-right">
                 <p class="font-extrabold text-sm ${cls}">${formatMoneyHtml(b.netBalancePoisha, true)}</p>
